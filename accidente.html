@@ -1,82 +1,115 @@
-const LOGO_URL = 'https://grupovalls.github.io/FORMULARIOS-FRIMANCHA-CANARIAS/logo.png';
-const CARPETA = 'Reportes de accidente';
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reporte de accidente o incidente</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
+  main { max-width: 600px; margin: 0 auto; padding: 20px; }
+  img { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
+  h1 { font-size: 1.5rem; text-align: center; border-bottom: 2px solid #0b4f9c; padding-bottom: 10px; }
+  label { display: block; margin: 18px 0 6px; font-weight: bold; }
+  input, select, textarea, canvas { display: block; width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
+  input, select, textarea { padding: 10px; font: inherit; }
+  canvas { touch-action: none; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
+  #enviar { background: #0b4f9c; color: #fff; }
+  #enviar:disabled { background: #ccc; border-color: #ccc; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">Volver al inicio</a></p>
+  <img src="logo.png" alt="Frimancha Canarias">
+  <h1>Reporte de accidentes / incidentes</h1>
 
-function doPost(e) {
-  try {
-    const d = JSON.parse(e.postData.contents);
-    // Silvia recibe todos; Montesano suma a Eliana y Miguel, el resto a Javier
-    const destino = d.centro === 'Frimancha / Montesano La Esperanza'
-      ? 'silvianavarro@frimanchacanarias.es, elianacabrera@frimanchacanarias.es, miguelbarroso@frimanchacanarias.es'
-      : 'javierschwartz@frimanchacanarias.es, silvianavarro@frimanchacanarias.es';
+  <form id="f">
+    <label for="centro">Centro</label>
+    <select id="centro" required>
+      <option value="">Selecciona un centro</option>
+      <option>Frimancha / Montesano La Esperanza</option>
+      <option>Frimancha La Laguna El Ortigal</option>
+      <option>Frimancha Gran Canaria</option>
+      <option>Frimancha / Roper Lanzarote</option>
+    </select>
 
-    const nombre = ['Reporte_accidente', d.centro, d.trabajador, d.suceso.slice(0, 10)]
-      .join('_').replace(/[\\\/:*?"<>|\s]+/g, '_') + '.pdf';
-    const pdf = Utilities.newBlob(crearHtml(d), 'text/html', 'reporte.html')
-      .getAs('application/pdf').setName(nombre);
+    <label for="suceso">Día y hora del suceso</label>
+    <input id="suceso" type="datetime-local" required>
 
-    const carpetas = DriveApp.getFoldersByName(CARPETA);
-    const carpeta = carpetas.hasNext() ? carpetas.next() : DriveApp.createFolder(CARPETA);
-    carpeta.createFile(pdf);
+    <label for="entrada">Hora a la que entró el trabajador</label>
+    <input id="entrada" type="time" required>
 
-    MailApp.sendEmail({
-      to: destino,
-      cc: d.email,
-      subject: 'Reporte de accidente / incidente - ' + d.centro + ' - ' + d.trabajador,
-      body: 'Se adjunta el reporte cumplimentado por ' + d.responsable + '.',
-      attachments: [pdf]
-    });
-    return responder({ ok: true });
-  } catch (err) {
-    return responder({ ok: false, error: String(err) });
+    <label for="trabajador">Nombre y apellidos del trabajador/a</label>
+    <input id="trabajador" required>
+
+    <label for="tipo">Detallar el tipo de accidente ocurrido (en qué parte del cuerpo se ha hecho daño)</label>
+    <textarea id="tipo" rows="3" required></textarea>
+
+    <label for="area">Planta y área donde se ha producido</label>
+    <input id="area" required>
+
+    <label for="haciendo">¿Qué estaba haciendo el trabajador cuando le ha ocurrido?</label>
+    <textarea id="haciendo" rows="3" required></textarea>
+
+    <label for="urgencias">¿Ha marchado a urgencias o cualquier otro sitio?</label>
+    <textarea id="urgencias" rows="2" required></textarea>
+
+    <label for="evitado">¿Se podría haber evitado el mismo? ¿Cómo?</label>
+    <textarea id="evitado" rows="3" required></textarea>
+
+    <label for="medidas">¿Se podría implantar alguna medida de prevención para que no vuelva a ocurrir? Enumera posibles soluciones al respecto</label>
+    <textarea id="medidas" rows="4" required></textarea>
+
+    <label for="responsable">Nombre y apellidos del responsable</label>
+    <input id="responsable" required>
+
+    <label for="email">Email del responsable</label>
+    <input id="email" type="email" required>
+
+    <label>Firma del responsable</label>
+    <canvas id="firma" width="600" height="220"></canvas>
+    <button type="button" id="borrar">Borrar firma</button>
+
+    <button type="submit" id="enviar" disabled>Enviar</button>
+    <p id="estado" role="status"></p>
+  </form>
+</main>
+
+<script>
+  const form = document.getElementById('f');
+  const canvas = document.getElementById('firma');
+  const ctx = canvas.getContext('2d');
+  const enviar = document.getElementById('enviar');
+  let dibujando = false, firmado = false;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+
+  // El botón solo se activa con todos los campos rellenos y la firma
+  function revisar() {
+    const campos = [...form.querySelectorAll('input, select, textarea')];
+    enviar.disabled = !(firmado && campos.every(c => c.value.trim() && c.checkValidity()));
   }
-}
 
-function responder(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
-}
+  function punto(e) {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+  }
+  canvas.onpointerdown = e => { dibujando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+  canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); firmado = true; revisar(); };
+  canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
 
-function limpiar(t) {
-  return String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/\n/g, '<br>');
-}
-
-function crearHtml(d) {
-  const logo = Utilities.base64Encode(UrlFetchApp.fetch(LOGO_URL).getBlob().getBytes());
-  const fecha = d.suceso.slice(0, 10).split('-').reverse().join('/');
-  const preguntas = [
-    ['Centro', d.centro],
-    ['Día y hora del suceso', fecha + ' ' + d.suceso.slice(11)],
-    ['Hora a la que entró a trabajar', d.entrada],
-    ['Nombre y Apellidos del trabajador/a', d.trabajador],
-    ['Detallar el tipo de accidente ocurrido (en que parte del cuerpo se ha hecho daño)', d.tipo],
-    ['Planta y área donde se ha producido', d.area],
-    ['¿Qué estaba haciendo el trabajador cuando le ha ocurrido?', d.haciendo],
-    ['¿Ha marchado a urgencias o cualquier otro sitio?', d.urgencias],
-    ['¿Se podría haber evitado el mismo? ¿Cómo?', d.evitado],
-    ['¿Se podría implantar alguna medida de prevención para que no vuelva a ocurrir? Enumera posibles soluciones al respecto.', d.medidas]
-  ].map(p => '<p><b>' + p[0] + ':</b><br>' + limpiar(p[1]) + '</p>').join('');
-
-  // Solo se admite una imagen PNG en la firma
-  const firma = /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(d.firma) ? d.firma : '';
-
-  return '<html><head><meta charset="UTF-8"></head><body style="font-family:Arial;font-size:11pt">' +
-    '<table border="1" cellspacing="0" cellpadding="8" width="100%">' +
-    '<tr><td rowspan="2" width="35%" align="center"><img src="data:image/png;base64,' + logo + '" width="180"></td>' +
-    '<td colspan="3" align="center"><b style="font-size:15pt">Reporte de accidentes / incidentes</b></td></tr>' +
-    '<tr><td align="center">Revisión: 0</td><td align="center">Pág. 1</td><td align="center">Fecha: 17/10/2024</td></tr></table>' +
-    '<p align="center"><b>Instrucciones del reporte:</b></p>' +
-    '<p>Datos a completar para facilitar la investigación del accidente. Una vez cumplimentado remitir al departamento de RRHH o PRL.</p>' +
-    preguntas +
-    '<table border="1" cellspacing="0" cellpadding="8" width="60%">' +
-    '<tr><td>Nombre: ' + limpiar(d.responsable) + '<br>Correo: ' + limpiar(d.email) + '</td></tr>' +
-    '<tr><td>Firma del responsable<br><img src="' + firma + '" width="240" height="80"></td></tr></table>' +
-    '</body></html>';
-}
-
-// Ejecútala una vez desde el editor para conceder los permisos
-function autorizar() {
-  UrlFetchApp.fetch(LOGO_URL);
-  DriveApp.getRootFolder();
-  MailApp.getRemainingDailyQuota();
-}
+  document.getElementById('borrar').onclick = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    firmado = false;
+    revisar();
+  };
+  form.oninput = form.onchange = revisar;
+  form.onsubmit = e => {
+    e.preventDefault();
+    document.getElementById('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
+  };
+</script>
+</body>
+</html>
