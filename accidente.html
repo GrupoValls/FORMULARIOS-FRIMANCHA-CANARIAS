@@ -15,8 +15,12 @@
   input, select, textarea { padding: 10px; font: inherit; }
   canvas { touch-action: none; }
   button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
-  #enviar { background: #0b4f9c; color: #fff; }
-  #enviar:disabled { background: #ccc; border-color: #ccc; }
+  #enviar { background: #ccc; border-color: #ccc; color: #222; }
+  #enviar.listo { background: #0b4f9c; border-color: #0b4f9c; color: #fff; }
+  .nota { font-size: .85rem; color: #444; text-align: center; }
+  .ast { color: #c00; }
+  .falta { border: 2px solid #c00; background: #fff0f0; }
+  #aviso { color: #a00; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -24,9 +28,10 @@
   <p><a href="index.html">Volver al inicio</a></p>
   <img src="logo.png" alt="Frimancha Canarias">
   <h1>Reporte de accidentes / incidentes</h1>
+  <p class="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de enviar el reporte.</p>
 
-  <form id="f">
-    <label for="centro">Centro</label>
+  <form id="f" novalidate>
+    <label for="centro">Centro <span class="ast">*</span></label>
     <select id="centro" required>
       <option value="">Selecciona un centro</option>
       <option>Frimancha / Montesano La Esperanza</option>
@@ -35,44 +40,45 @@
       <option>Frimancha / Roper Lanzarote</option>
     </select>
 
-    <label for="suceso">Día y hora del suceso</label>
+    <label for="suceso">Día y hora del suceso <span class="ast">*</span></label>
     <input id="suceso" type="datetime-local" required>
 
-    <label for="entrada">Hora a la que entró el trabajador</label>
+    <label for="entrada">Hora a la que entró el trabajador <span class="ast">*</span></label>
     <input id="entrada" type="time" required>
 
-    <label for="trabajador">Nombre y apellidos del trabajador/a</label>
+    <label for="trabajador">Nombre y apellidos del trabajador/a <span class="ast">*</span></label>
     <input id="trabajador" required>
 
-    <label for="tipo">Detallar el tipo de accidente ocurrido (en qué parte del cuerpo se ha hecho daño)</label>
+    <label for="tipo">Detallar el tipo de accidente ocurrido (en qué parte del cuerpo se ha hecho daño) <span class="ast">*</span></label>
     <textarea id="tipo" rows="3" required></textarea>
 
-    <label for="area">Planta y área donde se ha producido</label>
+    <label for="area">Planta y área donde se ha producido <span class="ast">*</span></label>
     <input id="area" required>
 
-    <label for="haciendo">¿Qué estaba haciendo el trabajador cuando le ha ocurrido?</label>
+    <label for="haciendo">¿Qué estaba haciendo el trabajador cuando le ha ocurrido? <span class="ast">*</span></label>
     <textarea id="haciendo" rows="3" required></textarea>
 
-    <label for="urgencias">¿Ha marchado a urgencias o cualquier otro sitio?</label>
+    <label for="urgencias">¿Ha marchado a urgencias o cualquier otro sitio? <span class="ast">*</span></label>
     <textarea id="urgencias" rows="2" required></textarea>
 
-    <label for="evitado">¿Se podría haber evitado el mismo? ¿Cómo?</label>
+    <label for="evitado">¿Se podría haber evitado el mismo? ¿Cómo? <span class="ast">*</span></label>
     <textarea id="evitado" rows="3" required></textarea>
 
-    <label for="medidas">¿Se podría implantar alguna medida de prevención para que no vuelva a ocurrir? Enumera posibles soluciones al respecto</label>
+    <label for="medidas">¿Se podría implantar alguna medida de prevención para que no vuelva a ocurrir? Enumera posibles soluciones al respecto <span class="ast">*</span></label>
     <textarea id="medidas" rows="4" required></textarea>
 
-    <label for="responsable">Nombre y apellidos del responsable</label>
+    <label for="responsable">Nombre y apellidos del responsable <span class="ast">*</span></label>
     <input id="responsable" required>
 
-    <label for="email">Email del responsable</label>
+    <label for="email">Email del responsable <span class="ast">*</span></label>
     <input id="email" type="email" required>
 
-    <label>Firma del responsable</label>
+    <label>Firma del responsable <span class="ast">*</span></label>
     <canvas id="firma" width="600" height="220"></canvas>
     <button type="button" id="borrar">Borrar firma</button>
 
-    <button type="submit" id="enviar" disabled>Enviar</button>
+    <p id="aviso" role="alert"></p>
+    <button type="submit" id="enviar">Enviar</button>
     <p id="estado" role="status"></p>
   </form>
 </main>
@@ -82,14 +88,24 @@
   const canvas = document.getElementById('firma');
   const ctx = canvas.getContext('2d');
   const enviar = document.getElementById('enviar');
-  let dibujando = false, firmado = false;
+  let dibujando = false, firmado = false, intentado = false;
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';
 
-  // El botón solo se activa con todos los campos rellenos y la firma
+  // Devuelve los campos que faltan o están mal
+  function pendientes() {
+    const faltan = [...form.querySelectorAll('input, select, textarea')].filter(c => !c.value.trim() || !c.checkValidity());
+    if (!firmado) faltan.push(canvas);
+    return faltan;
+  }
+
+  // Botón gris hasta que está todo; el rojo aparece al pulsarlo
   function revisar() {
-    const campos = [...form.querySelectorAll('input, select, textarea')];
-    enviar.disabled = !(firmado && campos.every(c => c.value.trim() && c.checkValidity()));
+    const faltan = pendientes();
+    enviar.classList.toggle('listo', !faltan.length);
+    form.querySelectorAll('.falta').forEach(c => c.classList.remove('falta'));
+    if (intentado) faltan.forEach(c => c.classList.add('falta'));
+    document.getElementById('aviso').textContent = intentado && faltan.length ? 'Faltan datos obligatorios: revisa lo marcado en rojo.' : '';
   }
 
   function punto(e) {
@@ -108,9 +124,17 @@
   form.oninput = form.onchange = revisar;
   form.onsubmit = e => {
     e.preventDefault();
+    const faltan = pendientes();
+    if (faltan.length) {
+      intentado = true;
+      revisar();
+      faltan[0].scrollIntoView({ block: 'center' });
+      return;
+    }
     document.getElementById('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
   };
-   // Recuerda nombre y email del responsable en este dispositivo
+
+  // Recuerda nombre y email del responsable en este dispositivo
   ['responsable', 'email'].forEach(id => {
     const campo = document.getElementById(id);
     try { campo.value = localStorage.getItem('frimancha_' + id) || ''; } catch (e) {}
@@ -118,6 +142,7 @@
       try { localStorage.setItem('frimancha_' + id, campo.value); } catch (e) {}
     });
   });
+  revisar();
 </script>
 </body>
 </html>
