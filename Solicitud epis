@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solicitud de EPIs</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
+  main { max-width: 600px; margin: 0 auto; padding: 20px; }
+  .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
+  h1 { font-size: 1.5rem; text-align: center; }
+  h1, h2 { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
+  h2 { font-size: 1.1rem; margin-top: 28px; }
+  label { display: block; margin: 16px 0 6px; font-weight: bold; }
+  input, select, canvas { width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
+  input, select { padding: 9px; font: inherit; }
+  canvas { display: block; touch-action: none; }
+  .epi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #eee; }
+  .epi span { flex: 1 1 240px; }
+  .epi select { width: auto; min-width: 90px; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
+  #enviar { background: #0b4f9c; color: #fff; }
+  #enviar:disabled { background: #ccc; border-color: #ccc; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">Volver al inicio</a></p>
+  <img class="logo" src="logo.png" alt="Frimancha Canarias">
+  <h1>Solicitud de EPIs</h1>
+
+  <form id="f">
+    <label for="centro">Centro</label>
+    <select id="centro" required>
+      <option value="">Selecciona un centro</option>
+      <option>Frimancha / Montesano La Esperanza</option>
+      <option>Frimancha La Laguna El Ortigal</option>
+      <option>Frimancha Gran Canaria</option>
+      <option>Frimancha / Roper Lanzarote</option>
+    </select>
+    <label for="trabajador">Nombre y apellidos del trabajador/a</label>
+    <input id="trabajador" required>
+    <label for="motivo">Motivo</label>
+    <select id="motivo" required>
+      <option value="">Selecciona un motivo</option>
+      <option>Nueva incorporación</option>
+      <option>Reposición por desgaste</option>
+      <option>Rotura o deterioro</option>
+      <option>Pérdida</option>
+      <option>Cambio de talla</option>
+      <option>Cambio de puesto</option>
+    </select>
+
+    <div id="epis"></div>
+    <label for="otros">Otros (opcional)</label>
+    <input id="otros">
+
+    <label>Firma del trabajador/a</label>
+    <canvas id="firma" width="600" height="220"></canvas>
+    <button type="button" id="borrar">Borrar firma</button>
+    <button type="submit" id="enviar" disabled>Enviar</button>
+    <p id="estado" role="status"></p>
+  </form>
+</main>
+
+<script>
+  const ropa = ['S','M','L','XL','XXL'], grande = [...ropa, 'XXXL'];
+  const numeros = ['38','40','42','44','46','48','50','52','54','56','58','60'];
+  const pie = ['37','38','39','40','41','42','43','44','45'];
+  const grupos = {
+    'Ropa de trabajo': [
+      ['Pantalón fino blanco', numeros], ['Pantalón térmico blanco', grande], ['Pantalón de mantenimiento', ropa],
+      ['Camiseta de mantenimiento', ropa], ['Sudadera blanca', grande], ['Chaqueta blanca', grande],
+      ['Chaleco blanco', grande], ['Ropa de agua', grande]
+    ],
+    'Calzado': [['Bota de seguridad blanca', pie], ['Zapato de seguridad blanco', pie], ['Bota de seguridad de mantenimiento', pie],
+      ['Bota alta de frío Super Polar', pie], ['Vadeador', pie]],
+    'Otros EPIs': ['Protección auditiva','Gafas / pantalla','Casco de seguridad','Mascarilla FFP2','Braga','Gorro','Burca',
+      'Guantes de protección mecánica','Guantes de vinilo / nitrilo','Guantes anticorte','Guantes de malla','Guantes de frío',
+      'Guantes de frío (congelación)','Delantal de malla','EPIs de soldadura'].map(n => [n])
+  };
+
+  const opciones = (texto, lista) => '<option value="">' + texto + '</option>' + lista.map(v => '<option>' + v + '</option>').join('');
+  document.getElementById('epis').innerHTML = Object.entries(grupos).map(([titulo, items]) =>
+    '<h2>' + titulo + '</h2>' + items.map(([nombre, tallas]) =>
+      '<div class="epi"><span>' + nombre + '</span>' +
+      (tallas ? '<select class="talla" data-epi="' + nombre + '" aria-label="Talla de ' + nombre + '">' + opciones('Talla', tallas) + '</select>' : '') +
+      '<select class="pedido" aria-label="Unidades de ' + nombre + '">' + opciones('Unidades', ['1','2']) + '</select></div>').join('')).join('');
+
+  const form = document.getElementById('f');
+  const canvas = document.getElementById('firma');
+  const ctx = canvas.getContext('2d');
+  let dibujando = false, firmado = false;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+
+  // Se activa con los datos, al menos un EPI (con su talla) y la firma
+  function revisar() {
+    const completo = [...form.querySelectorAll('[required]')].every(c => c.value.trim());
+    const pedidos = [...form.querySelectorAll('.pedido')].filter(c => c.value);
+    const faltaTalla = pedidos.some(c => { const t = c.parentElement.querySelector('.talla'); return t && !t.value; });
+    const hayEpi = pedidos.length || document.getElementById('otros').value.trim();
+    document.getElementById('enviar').disabled = !(completo && hayEpi && !faltaTalla && firmado);
+  }
+  function punto(e) {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+  }
+  canvas.onpointerdown = e => { dibujando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+  canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); firmado = true; revisar(); };
+  canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
+  document.getElementById('borrar').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); firmado = false; revisar(); };
+
+  // Recuerda centro, nombre y tallas en este dispositivo
+  const recordados = [['centro', document.getElementById('centro')], ['trabajador', document.getElementById('trabajador')],
+    ...[...form.querySelectorAll('.talla')].map(c => [c.dataset.epi, c])];
+  let guardado = {};
+  try { guardado = JSON.parse(localStorage.getItem('frimancha_solicitud')) || {}; } catch (e) {}
+  recordados.forEach(([clave, campo]) => {
+    campo.value = guardado[clave] || '';
+    campo.addEventListener('change', () => {
+      guardado[clave] = campo.value;
+      try { localStorage.setItem('frimancha_solicitud', JSON.stringify(guardado)); } catch (e) {}
+    });
+  });
+
+  form.oninput = form.onchange = revisar;
+  form.onsubmit = e => {
+    e.preventDefault();
+    document.getElementById('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
+  };
+</script>
+</body>
+</html>
