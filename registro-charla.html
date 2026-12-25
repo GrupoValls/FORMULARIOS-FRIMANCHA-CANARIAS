@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registro de charla formativa</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
+  main { max-width: 600px; margin: 0 auto; padding: 20px; }
+  .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
+  header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
+  h1 { font-size: 1.5rem; text-align: center; margin-bottom: 6px; }
+  .check { font-weight: normal; margin: 10px 0; }
+  .check input { width: auto; margin-right: 8px; }
+  .legal { font-size: .9rem; line-height: 1.45; background: #eef5fd; padding: 12px; border-radius: 6px; }
+  h2 { font-size: 1.1rem; margin-top: 28px; border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
+  label { display: block; margin: 16px 0 6px; font-weight: bold; }
+  input, select, textarea, canvas { width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
+  input, select, textarea { padding: 9px; font: inherit; }
+  canvas { display: block; touch-action: none; }
+  details { border: 1px solid #ccd9ea; border-radius: 6px; padding: 4px 12px 12px; margin-top: 12px; }
+  summary { padding: 8px 0; font-weight: bold; cursor: pointer; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
+  #enviar { background: #ccc; border-color: #ccc; color: #222; margin-top: 28px; }
+  #enviar.listo { background: #0b4f9c; border-color: #0b4f9c; color: #fff; }
+  .nota { font-size: .75rem; color: #444; text-align: center; margin: 0; }
+  .ast { color: #c00; }
+  .falta { border: 2px solid #c00 !important; border-radius: 6px; background: #fff0f0 !important; }
+  #temas.falta { background: none !important; }
+  #aviso { color: #a00; font-weight: bold; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">Volver al inicio</a></p>
+  <img class="logo" src="logo.png" alt="Frimancha Canarias">
+  <header>
+    <h1>Registro de charla formativa</h1>
+    <p class="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de enviar el registro.</p>
+  </header>
+
+  <form id="f" novalidate>
+    <label for="centro">Centro <span class="ast">*</span></label>
+    <select id="centro" required>
+      <option value="">Selecciona un centro</option>
+      <option>Frimancha / Montesano La Esperanza</option>
+      <option>Frimancha La Laguna El Ortigal</option>
+      <option>Frimancha Gran Canaria</option>
+      <option>Frimancha / Roper Lanzarote</option>
+    </select>
+    <label for="fecha">Fecha <span class="ast">*</span></label>
+    <input id="fecha" type="date" required>
+    <label for="hora">Hora <span class="ast">*</span></label>
+    <input id="hora" type="time" required>
+    <label for="duracion">Duración (minutos) <span class="ast">*</span></label>
+    <input id="duracion" type="number" min="1" inputmode="numeric" required>
+    <label for="tipo">Tipo <span class="ast">*</span></label>
+    <select id="tipo" required>
+      <option value="">Selecciona un tipo</option>
+      <option>Formación (art. 19 Ley 31/1995)</option>
+      <option>Información de riesgos (art. 18 Ley 31/1995)</option>
+      <option>Charla de seguridad</option>
+      <option>Otros</option>
+    </select>
+    <div id="cajaTipo" hidden>
+      <label for="otroTipo">Indica el tipo <span class="ast">*</span></label>
+      <input id="otroTipo">
+    </div>
+    <label for="empresa">Empresa que la imparte <span class="ast">*</span></label>
+    <select id="empresa" required>
+      <option value="">Selecciona una empresa</option>
+      <option>Frimancha Canarias</option>
+      <option>Servicio de Prevención Ajeno</option>
+      <option>Empresa de Trabajo Temporal</option>
+      <option>Otros</option>
+    </select>
+    <div id="cajaEmpresa" hidden>
+      <label for="nombreEmpresa">Nombre de la empresa <span class="ast">*</span></label>
+      <input id="nombreEmpresa">
+    </div>
+    <label for="formador">Nombre de quien la imparte <span class="ast">*</span></label>
+    <input id="formador" required>
+
+    <h2>Contenido</h2>
+    <label>Temas (puedes marcar varios) <span class="ast">*</span></label>
+    <div id="temas">
+      <label class="check"><input type="checkbox" name="tema" value="Riesgos del puesto de trabajo"> Riesgos del puesto de trabajo</label>
+      <label class="check"><input type="checkbox" name="tema" value="Funciones y responsabilidades en PRL"> Funciones y responsabilidades en PRL</label>
+      <label class="check"><input type="checkbox" name="tema" value="Vigilancia de la salud"> Vigilancia de la salud</label>
+      <label class="check"><input type="checkbox" name="tema" value="Gestión de accidentes e incidentes"> Gestión de accidentes e incidentes</label>
+      <label class="check"><input type="checkbox" name="tema" value="Equipos de protección individual"> Equipos de protección individual</label>
+      <label class="check"><input type="checkbox" name="tema" value="Emergencias y evacuación"> Emergencias y evacuación</label>
+      <label class="check"><input type="checkbox" name="tema" value="Manipulación manual de cargas"> Manipulación manual de cargas</label>
+      <label class="check"><input type="checkbox" name="tema" value="Cuchillos y riesgo de cortes"> Cuchillos y riesgo de cortes</label>
+      <label class="check"><input type="checkbox" name="tema" value="Productos químicos"> Productos químicos</label>
+      <label class="check"><input type="checkbox" name="tema" value="Carretillas elevadoras"> Carretillas elevadoras</label>
+      <label class="check"><input type="checkbox" name="tema" value="Otros"> Otros</label>
+    </div>
+    <div id="cajaTema" hidden>
+      <label for="otroTema">Indica el otro tema <span class="ast">*</span></label>
+      <input id="otroTema">
+    </div>
+    <label for="puntos">Puntos tratados <span class="ast">*</span></label>
+    <textarea id="puntos" rows="5" required></textarea>
+    <label for="material">Material entregado (opcional)</label>
+    <input id="material">
+
+    <h2>Asistentes y firmas</h2>
+    <p class="legal">Cada persona, con su firma, declara haber asistido a la actividad, haber comprendido su contenido y haber podido plantear sus dudas.</p>
+    <div id="asistentes"></div>
+    <button type="button" id="mas">Añadir asistente</button>
+
+    <h2>Firma de quien la imparte</h2>
+    <label>Firma <span class="ast">*</span></label>
+    <canvas id="firmaFormador" width="600" height="220"></canvas>
+    <button type="button" id="borrarFormador">Borrar firma</button>
+
+    <p id="aviso" role="alert"></p>
+    <button type="submit" id="enviar">Enviar</button>
+    <p id="estado" role="status"></p>
+  </form>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const form = $('f');
+  const ast = ' <span class="ast">*</span>';
+  let intentado = false;
+
+  // Permite firmar en un recuadro
+  function prepararFirma(canvas, botonBorrar) {
+    const ctx = canvas.getContext('2d');
+    let dibujando = false;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    const punto = e => {
+      const r = canvas.getBoundingClientRect();
+      return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+    };
+    canvas.onpointerdown = e => { dibujando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+    canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); canvas.dataset.firmado = '1'; revisar(); };
+    canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
+    botonBorrar.onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); delete canvas.dataset.firmado; revisar(); };
+  }
+
+  const completo = d => d.querySelector('.nombre').value.trim() && d.querySelector('.puesto').value.trim() &&
+    d.querySelector('canvas').dataset.firmado;
+
+  // Cada asistente es un bloque plegable con sus datos y su firma
+  function nuevoAsistente() {
+    // Pliega los que ya están completos
+    form.querySelectorAll('details').forEach(d => { if (completo(d)) d.open = false; });
+    const d = document.createElement('details');
+    d.open = true;
+    d.innerHTML = '<summary></summary>' +
+      '<label>Nombre y apellidos' + ast + '<input class="nombre"></label>' +
+      '<label>DNI / NIE (opcional)<input class="dni"></label>' +
+      '<label>Puesto' + ast + '<input class="puesto"></label>' +
+      '<label>Firma' + ast + '</label><canvas width="600" height="220"></canvas>' +
+      '<button type="button" class="borrar">Borrar firma</button>' +
+      '<button type="button" class="quitar">Quitar asistente</button>';
+    prepararFirma(d.querySelector('canvas'), d.querySelector('.borrar'));
+    d.querySelector('.quitar').onclick = () => { d.remove(); revisar(); };
+    $('asistentes').appendChild(d);
+    titulos();
+  }
+
+  function titulos() {
+    form.querySelectorAll('details').forEach((d, i) => {
+      const nombre = d.querySelector('.nombre').value.trim();
+      d.querySelector('summary').textContent = (completo(d) ? '✓ ' : '') + (nombre || 'Asistente ' + (i + 1));
+    });
+  }
+
+  const marcados = () => [...form.querySelectorAll('[name=tema]:checked')].map(c => c.value);
+
+  // Devuelve lo que falta
+  function pendientes() {
+    const faltan = [...form.querySelectorAll('[required]')].filter(c => !c.value.trim() || !c.checkValidity());
+    if ($('tipo').value === 'Otros' && !$('otroTipo').value.trim()) faltan.push($('otroTipo'));
+    if ($('empresa').value && $('empresa').value !== 'Frimancha Canarias' && !$('nombreEmpresa').value.trim()) faltan.push($('nombreEmpresa'));
+    const temas = marcados();
+    if (!temas.length) faltan.push($('temas'));
+    if (temas.includes('Otros') && !$('otroTema').value.trim()) faltan.push($('otroTema'));
+    const asistentes = [...form.querySelectorAll('details')];
+    if (!asistentes.length) faltan.push($('mas'));
+    asistentes.forEach(d => {
+      ['.nombre', '.puesto'].forEach(s => { const c = d.querySelector(s); if (!c.value.trim()) faltan.push(c); });
+      const canvas = d.querySelector('canvas');
+      if (!canvas.dataset.firmado) faltan.push(canvas);
+    });
+    if (!$('firmaFormador').dataset.firmado) faltan.push($('firmaFormador'));
+    return faltan;
+  }
+
+  // Botón gris hasta que está todo; el rojo aparece al pulsarlo
+  function revisar() {
+    $('cajaTipo').hidden = $('tipo').value !== 'Otros';
+    $('cajaTema').hidden = !marcados().includes('Otros');
+    $('cajaEmpresa').hidden = ['', 'Frimancha Canarias'].includes($('empresa').value);
+    titulos();
+    const faltan = pendientes();
+    $('enviar').classList.toggle('listo', !faltan.length);
+    form.querySelectorAll('.falta').forEach(c => c.classList.remove('falta'));
+    if (intentado) faltan.forEach(c => c.classList.add('falta'));
+    $('aviso').textContent = intentado && faltan.length ? 'Faltan datos obligatorios: revisa lo marcado en rojo.' : '';
+  }
+
+  $('mas').onclick = () => { nuevoAsistente(); revisar(); };
+  prepararFirma($('firmaFormador'), $('borrarFormador'));
+
+  // Fecha y hora de hoy ya puestas
+  const ahora = new Date(), dos = n => String(n).padStart(2, '0');
+  $('fecha').value = ahora.getFullYear() + '-' + dos(ahora.getMonth() + 1) + '-' + dos(ahora.getDate());
+  $('hora').value = dos(ahora.getHours()) + ':' + dos(ahora.getMinutes());
+
+  // Recuerda centro, empresa y formador en este dispositivo
+  ['centro', 'empresa', 'nombreEmpresa', 'formador'].forEach(id => {
+    try { $(id).value = localStorage.getItem('frimancha_charla_' + id) || ''; } catch (e) {}
+    $(id).addEventListener('change', () => {
+      try { localStorage.setItem('frimancha_charla_' + id, $(id).value); } catch (e) {}
+    });
+  });
+
+  nuevoAsistente();
+
+  form.oninput = form.onchange = revisar;
+  form.onsubmit = e => {
+    e.preventDefault();
+    const faltan = pendientes();
+    if (faltan.length) {
+      intentado = true;
+      faltan.forEach(c => { const d = c.closest('details'); if (d) d.open = true; });
+      revisar();
+      // Lleva al primer dato que falta, por orden en la pantalla
+      faltan.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+      faltan[0].scrollIntoView({ block: 'center' });
+      return;
+    }
+    $('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
+  };
+  revisar();
+</script>
+</body>
+</html>
