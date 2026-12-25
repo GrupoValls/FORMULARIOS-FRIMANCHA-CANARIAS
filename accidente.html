@@ -9,26 +9,32 @@
   body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
   main { max-width: 600px; margin: 0 auto; padding: 20px; }
   img { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
-  h1 { font-size: 1.5rem; text-align: center; border-bottom: 2px solid #0b4f9c; padding-bottom: 10px; }
-  label { display: block; margin: 18px 0 6px; font-weight: bold; }
+  header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; margin-bottom: 24px; }
+  h1 { font-size: 1.5rem; text-align: center; margin-bottom: 6px; }
+  label { display: block; margin: 16px 0 6px; font-weight: bold; }
   input, select, textarea, canvas { display: block; width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
   input, select, textarea { padding: 10px; font: inherit; }
   canvas { touch-action: none; }
   button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
   #enviar { background: #ccc; border-color: #ccc; color: #222; }
   #enviar.listo { background: #0b4f9c; border-color: #0b4f9c; color: #fff; }
-  .nota { font-size: .85rem; color: #444; text-align: center; }
+  .nota { font-size: .75rem; color: #444; text-align: center; margin: 0; }
   .ast { color: #c00; }
   .falta { border: 2px solid #c00; background: #fff0f0; }
   #aviso { color: #a00; font-weight: bold; }
+  /* En el móvil, fecha y hora con el mismo tamaño que el resto */
+  input[type=date], input[type=time], input[type=datetime-local] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 40px; }
+  input::-webkit-date-and-time-value { text-align: left; }
 </style>
 </head>
 <body>
 <main>
   <p><a href="index.html">Volver al inicio</a></p>
   <img src="logo.png" alt="Frimancha Canarias">
-  <h1>Reporte de accidentes / incidentes</h1>
-  <p class="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de enviar el reporte.</p>
+  <header>
+    <h1>Reporte de accidentes / incidentes</h1>
+    <p class="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de enviar el reporte.</p>
+  </header>
 
   <form id="f" novalidate>
     <label for="centro">Centro <span class="ast">*</span></label>
