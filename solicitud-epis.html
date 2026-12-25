@@ -25,6 +25,7 @@
   .nota { font-size: .85rem; color: #444; text-align: center; }
   .ast { color: #c00; }
   .falta { border: 2px solid #c00 !important; border-radius: 6px; background: #fff0f0 !important; }
+  #epis.falta { background: none !important; }
   #aviso { color: #a00; font-weight: bold; }
 </style>
 </head>
@@ -104,9 +105,20 @@
   // Devuelve lo que falta: datos, al menos un EPI (con su talla) y la firma
   function pendientes() {
     const faltan = [...form.querySelectorAll('[required]')].filter(c => !c.value.trim());
-    const pedidos = [...form.querySelectorAll('.pedido')].filter(c => c.value);
-    pedidos.forEach(c => { const t = c.parentElement.querySelector('.talla'); if (t && !t.value) faltan.push(t); });
-    if (!pedidos.length && !document.getElementById('otros').value.trim()) faltan.push(document.getElementById('epis'));
+    // En cada prenda empezada se marca solo lo que le falta
+    let elegido = false;
+    form.querySelectorAll('.epi').forEach(fila => {
+      const talla = fila.querySelector('.talla'), unidades = fila.querySelector('.pedido');
+      if (unidades.value) {
+        elegido = true;
+        if (talla && !talla.value) faltan.push(talla);
+      } else if (talla && talla.value && talla.dataset.tocada) {
+        elegido = true;
+        faltan.push(unidades);
+      }
+    });
+    // La lista entera solo si no se ha elegido nada
+    if (!elegido && !document.getElementById('otros').value.trim()) faltan.push(document.getElementById('epis'));
     if (!firmado) faltan.push(canvas);
     return faltan;
   }
@@ -142,6 +154,10 @@
     });
   });
 
+  // Distingue las tallas elegidas ahora de las recordadas de otra vez
+  form.addEventListener('input', e => {
+    if (e.target.classList.contains('talla')) e.target.dataset.tocada = e.target.value ? '1' : '';
+  }, true);
   form.oninput = form.onchange = revisar;
   form.onsubmit = e => {
     e.preventDefault();
