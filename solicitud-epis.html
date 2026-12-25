@@ -20,8 +20,12 @@
   .epi span { flex: 1 1 240px; }
   .epi select { width: auto; min-width: 90px; }
   button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
-  #enviar { background: #0b4f9c; color: #fff; }
-  #enviar:disabled { background: #ccc; border-color: #ccc; }
+  #enviar { background: #ccc; border-color: #ccc; color: #222; }
+  #enviar.listo { background: #0b4f9c; border-color: #0b4f9c; color: #fff; }
+  .nota { font-size: .85rem; color: #444; text-align: center; }
+  .ast { color: #c00; }
+  .falta { border: 2px solid #c00 !important; border-radius: 6px; background: #fff0f0 !important; }
+  #aviso { color: #a00; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -29,9 +33,10 @@
   <p><a href="index.html">Volver al inicio</a></p>
   <img class="logo" src="logo.png" alt="Frimancha Canarias">
   <h1>Solicitud de EPIs</h1>
+  <p class="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de enviar la solicitud.</p>
 
-  <form id="f">
-    <label for="centro">Centro</label>
+  <form id="f" novalidate>
+    <label for="centro">Centro <span class="ast">*</span></label>
     <select id="centro" required>
       <option value="">Selecciona un centro</option>
       <option>Frimancha / Montesano La Esperanza</option>
@@ -39,9 +44,9 @@
       <option>Frimancha Gran Canaria</option>
       <option>Frimancha / Roper Lanzarote</option>
     </select>
-    <label for="trabajador">Nombre y apellidos del trabajador/a</label>
+    <label for="trabajador">Nombre y apellidos del trabajador/a <span class="ast">*</span></label>
     <input id="trabajador" required>
-    <label for="motivo">Motivo</label>
+    <label for="motivo">Motivo <span class="ast">*</span></label>
     <select id="motivo" required>
       <option value="">Selecciona un motivo</option>
       <option>Nueva incorporación</option>
@@ -52,14 +57,16 @@
       <option>Cambio de puesto</option>
     </select>
 
+    <p><b>Selecciona al menos un EPI (unidades y talla) <span class="ast">*</span></b></p>
     <div id="epis"></div>
     <label for="otros">Otros (opcional)</label>
     <input id="otros">
 
-    <label>Firma del trabajador/a</label>
+    <label>Firma del trabajador/a <span class="ast">*</span></label>
     <canvas id="firma" width="600" height="220"></canvas>
     <button type="button" id="borrar">Borrar firma</button>
-    <button type="submit" id="enviar" disabled>Enviar</button>
+    <p id="aviso" role="alert"></p>
+    <button type="submit" id="enviar">Enviar</button>
     <p id="estado" role="status"></p>
   </form>
 </main>
@@ -90,18 +97,29 @@
   const form = document.getElementById('f');
   const canvas = document.getElementById('firma');
   const ctx = canvas.getContext('2d');
-  let dibujando = false, firmado = false;
+  let dibujando = false, firmado = false, intentado = false;
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';
 
-  // Se activa con los datos, al menos un EPI (con su talla) y la firma
-  function revisar() {
-    const completo = [...form.querySelectorAll('[required]')].every(c => c.value.trim());
+  // Devuelve lo que falta: datos, al menos un EPI (con su talla) y la firma
+  function pendientes() {
+    const faltan = [...form.querySelectorAll('[required]')].filter(c => !c.value.trim());
     const pedidos = [...form.querySelectorAll('.pedido')].filter(c => c.value);
-    const faltaTalla = pedidos.some(c => { const t = c.parentElement.querySelector('.talla'); return t && !t.value; });
-    const hayEpi = pedidos.length || document.getElementById('otros').value.trim();
-    document.getElementById('enviar').disabled = !(completo && hayEpi && !faltaTalla && firmado);
+    pedidos.forEach(c => { const t = c.parentElement.querySelector('.talla'); if (t && !t.value) faltan.push(t); });
+    if (!pedidos.length && !document.getElementById('otros').value.trim()) faltan.push(document.getElementById('epis'));
+    if (!firmado) faltan.push(canvas);
+    return faltan;
   }
+
+  // Botón gris hasta que está todo; el rojo aparece al pulsarlo
+  function revisar() {
+    const faltan = pendientes();
+    document.getElementById('enviar').classList.toggle('listo', !faltan.length);
+    form.querySelectorAll('.falta').forEach(c => c.classList.remove('falta'));
+    if (intentado) faltan.forEach(c => c.classList.add('falta'));
+    document.getElementById('aviso').textContent = intentado && faltan.length ? 'Faltan datos obligatorios: revisa lo marcado en rojo.' : '';
+  }
+
   function punto(e) {
     const r = canvas.getBoundingClientRect();
     return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
@@ -127,8 +145,18 @@
   form.oninput = form.onchange = revisar;
   form.onsubmit = e => {
     e.preventDefault();
+    const faltan = pendientes();
+    if (faltan.length) {
+      intentado = true;
+      revisar();
+      // Lleva al primer dato que falta, por orden en la pantalla
+      faltan.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+      faltan[0].scrollIntoView({ block: faltan[0].id === 'epis' ? 'start' : 'center' });
+      return;
+    }
     document.getElementById('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
   };
+  revisar();
 </script>
 </body>
 </html>
