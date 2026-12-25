@@ -38,6 +38,11 @@
     <p class="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de enviar la solicitud.</p>
   </header>
 
+  <div id="hecho" hidden>
+    <p><b>Solicitud enviada correctamente.</b> Recibirás una copia en tu correo.</p>
+    <button type="button" onclick="location.reload()">Hacer otra solicitud</button>
+  </div>
+
   <form id="f" novalidate>
     <label for="centro">Centro <span class="ast">*</span></label>
     <select id="centro" required>
@@ -49,6 +54,8 @@
     </select>
     <label for="trabajador">Nombre y apellidos del trabajador/a <span class="ast">*</span></label>
     <input id="trabajador" required>
+    <label for="email">Tu email <span class="ast">*</span></label>
+    <input id="email" type="email" required>
     <label for="motivo">Motivo <span class="ast">*</span></label>
     <select id="motivo" required>
       <option value="">Selecciona un motivo</option>
@@ -75,6 +82,10 @@
 </main>
 
 <script>
+  // Pega aquí la URL de tu aplicación web de Apps Script (termina en /exec)
+  const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbwInD3j-JU_v755SwUoyo6F6kzRrph4c9ILJpxl_piyYOeTkrF00i5fh2E65ntUFbak/exec';
+  const idEnvio = Date.now() + '-' + Math.random().toString(36).slice(2);
+
   const ropa = ['S','M','L','XL','XXL'], grande = [...ropa, 'XXXL'];
   const pie = ['36','37','38','39','40','41','42','43','44','45'];
   const grupos = {
@@ -106,7 +117,7 @@
 
   // Devuelve lo que falta: datos, al menos un EPI (con su talla) y la firma
   function pendientes() {
-    const faltan = [...form.querySelectorAll('[required]')].filter(c => !c.value.trim());
+    const faltan = [...form.querySelectorAll('[required]')].filter(c => !c.value.trim() || !c.checkValidity());
     // En cada prenda empezada se marca solo lo que le falta
     let elegido = false;
     form.querySelectorAll('.epi').forEach(fila => {
@@ -143,8 +154,8 @@
   canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
   document.getElementById('borrar').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); firmado = false; revisar(); };
 
-  // Recuerda centro, nombre y tallas en este dispositivo
-  const recordados = [['centro', document.getElementById('centro')], ['trabajador', document.getElementById('trabajador')],
+  // Recuerda centro, nombre, email y tallas en este dispositivo
+  const recordados = [['centro', document.getElementById('centro')], ['trabajador', document.getElementById('trabajador')], ['email', document.getElementById('email')],
     ...[...form.querySelectorAll('.talla')].map(c => [c.dataset.epi, c])];
   let guardado = {};
   try { guardado = JSON.parse(localStorage.getItem('frimancha_solicitud')) || {}; } catch (e) {}
@@ -161,7 +172,7 @@
     if (e.target.classList.contains('talla')) e.target.dataset.tocada = e.target.value ? '1' : '';
   }, true);
   form.oninput = form.onchange = revisar;
-  form.onsubmit = e => {
+  form.onsubmit = async e => {
     e.preventDefault();
     const faltan = pendientes();
     if (faltan.length) {
@@ -172,7 +183,30 @@
       faltan[0].scrollIntoView({ block: faltan[0].id === 'epis' ? 'start' : 'center' });
       return;
     }
-    document.getElementById('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
+    const estado = document.getElementById('estado'), enviar = document.getElementById('enviar');
+    if (URL_SCRIPT === 'PEGA_AQUI_LA_URL') {
+      estado.textContent = 'Formulario completo. El envío todavía no está conectado.';
+      return;
+    }
+    const datos = { tipo: 'solicitud', id: idEnvio, firma: canvas.toDataURL('image/png') };
+    ['centro', 'trabajador', 'email', 'motivo', 'otros'].forEach(id => datos[id] = document.getElementById(id).value.trim());
+    datos.epis = [...form.querySelectorAll('.epi')].filter(fila => fila.querySelector('.pedido').value).map(fila => ({
+      nombre: fila.querySelector('span').textContent,
+      talla: fila.querySelector('.talla') ? fila.querySelector('.talla').value : '',
+      unidades: fila.querySelector('.pedido').value
+    }));
+    enviar.disabled = true;
+    estado.textContent = 'Enviando… espera unos segundos.';
+    try {
+      const r = await (await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(datos) })).json();
+      if (!r.ok) throw new Error(r.error);
+      form.hidden = true;
+      document.getElementById('hecho').hidden = false;
+      scrollTo(0, 0);
+    } catch (error) {
+      estado.textContent = 'No se ha podido confirmar el envío (' + error.message + '). Revisa tu correo y, si no ha llegado, pulsa Enviar otra vez.';
+      enviar.disabled = false;
+    }
   };
   revisar();
 </script>
