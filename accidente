@@ -1,0 +1,82 @@
+const LOGO_URL = 'https://grupovalls.github.io/FORMULARIOS-FRIMANCHA-CANARIAS/logo.png';
+const CARPETA = 'Reportes de accidente';
+
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents);
+    // Silvia recibe todos; Montesano suma a Eliana y Miguel, el resto a Javier
+    const destino = d.centro === 'Frimancha / Montesano La Esperanza'
+      ? 'silvianavarro@frimanchacanarias.es, elianacabrera@frimanchacanarias.es, miguelbarroso@frimanchacanarias.es'
+      : 'javierschwartz@frimanchacanarias.es, silvianavarro@frimanchacanarias.es';
+
+    const nombre = ['Reporte_accidente', d.centro, d.trabajador, d.suceso.slice(0, 10)]
+      .join('_').replace(/[\\\/:*?"<>|\s]+/g, '_') + '.pdf';
+    const pdf = Utilities.newBlob(crearHtml(d), 'text/html', 'reporte.html')
+      .getAs('application/pdf').setName(nombre);
+
+    const carpetas = DriveApp.getFoldersByName(CARPETA);
+    const carpeta = carpetas.hasNext() ? carpetas.next() : DriveApp.createFolder(CARPETA);
+    carpeta.createFile(pdf);
+
+    MailApp.sendEmail({
+      to: destino,
+      cc: d.email,
+      subject: 'Reporte de accidente / incidente - ' + d.centro + ' - ' + d.trabajador,
+      body: 'Se adjunta el reporte cumplimentado por ' + d.responsable + '.',
+      attachments: [pdf]
+    });
+    return responder({ ok: true });
+  } catch (err) {
+    return responder({ ok: false, error: String(err) });
+  }
+}
+
+function responder(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function limpiar(t) {
+  return String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+}
+
+function crearHtml(d) {
+  const logo = Utilities.base64Encode(UrlFetchApp.fetch(LOGO_URL).getBlob().getBytes());
+  const fecha = d.suceso.slice(0, 10).split('-').reverse().join('/');
+  const preguntas = [
+    ['Centro', d.centro],
+    ['Día y hora del suceso', fecha + ' ' + d.suceso.slice(11)],
+    ['Hora a la que entró a trabajar', d.entrada],
+    ['Nombre y Apellidos del trabajador/a', d.trabajador],
+    ['Detallar el tipo de accidente ocurrido (en que parte del cuerpo se ha hecho daño)', d.tipo],
+    ['Planta y área donde se ha producido', d.area],
+    ['¿Qué estaba haciendo el trabajador cuando le ha ocurrido?', d.haciendo],
+    ['¿Ha marchado a urgencias o cualquier otro sitio?', d.urgencias],
+    ['¿Se podría haber evitado el mismo? ¿Cómo?', d.evitado],
+    ['¿Se podría implantar alguna medida de prevención para que no vuelva a ocurrir? Enumera posibles soluciones al respecto.', d.medidas]
+  ].map(p => '<p><b>' + p[0] + ':</b><br>' + limpiar(p[1]) + '</p>').join('');
+
+  // Solo se admite una imagen PNG en la firma
+  const firma = /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(d.firma) ? d.firma : '';
+
+  return '<html><head><meta charset="UTF-8"></head><body style="font-family:Arial;font-size:11pt">' +
+    '<table border="1" cellspacing="0" cellpadding="8" width="100%">' +
+    '<tr><td rowspan="2" width="35%" align="center"><img src="data:image/png;base64,' + logo + '" width="180"></td>' +
+    '<td colspan="3" align="center"><b style="font-size:15pt">Reporte de accidentes / incidentes</b></td></tr>' +
+    '<tr><td align="center">Revisión: 0</td><td align="center">Pág. 1</td><td align="center">Fecha: 17/10/2024</td></tr></table>' +
+    '<p align="center"><b>Instrucciones del reporte:</b></p>' +
+    '<p>Datos a completar para facilitar la investigación del accidente. Una vez cumplimentado remitir al departamento de RRHH o PRL.</p>' +
+    preguntas +
+    '<table border="1" cellspacing="0" cellpadding="8" width="60%">' +
+    '<tr><td>Nombre: ' + limpiar(d.responsable) + '<br>Correo: ' + limpiar(d.email) + '</td></tr>' +
+    '<tr><td>Firma del responsable<br><img src="' + firma + '" width="240" height="80"></td></tr></table>' +
+    '</body></html>';
+}
+
+// Ejecútala una vez desde el editor para conceder los permisos
+function autorizar() {
+  UrlFetchApp.fetch(LOGO_URL);
+  DriveApp.getRootFolder();
+  MailApp.getRemainingDailyQuota();
+}
