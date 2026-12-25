@@ -43,6 +43,11 @@
     <p class="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de enviar el registro.</p>
   </header>
 
+  <div id="hecho" hidden>
+    <p><b>Registro de charla enviado correctamente.</b> La copia llega a los correos indicados.</p>
+    <button type="button" onclick="location.reload()">Registrar otra charla</button>
+  </div>
+
   <form id="f" novalidate>
     <label for="centro">Centro <span class="ast">*</span></label>
     <select id="centro" required>
@@ -126,6 +131,10 @@
 </main>
 
 <script>
+  // Pega aquí la URL de tu aplicación web de Apps Script (termina en /exec)
+  const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbwInD3j-JU_v755SwUoyo6F6kzRrph4c9ILJpxl_piyYOeTkrF00i5fh2E65ntUFbak/exec';
+  const idEnvio = Date.now() + '-' + Math.random().toString(36).slice(2);
+
   const $ = id => document.getElementById(id);
   const form = $('f');
   const ast = ' <span class="ast">*</span>';
@@ -148,7 +157,7 @@
   }
 
   const completo = d => d.querySelector('.nombre').value.trim() && d.querySelector('.puesto').value.trim() &&
-    d.querySelector('canvas').dataset.firmado;
+    d.querySelector('canvas').dataset.firmado && d.querySelector('.email').checkValidity();
 
   // Cada asistente es un bloque plegable con sus datos y su firma
   function nuevoAsistente() {
@@ -160,6 +169,7 @@
       '<label>Nombre y apellidos' + ast + '<input class="nombre"></label>' +
       '<label>DNI / NIE (opcional)<input class="dni"></label>' +
       '<label>Puesto' + ast + '<input class="puesto"></label>' +
+      '<label>Email (opcional, para recibir copia)<input class="email" type="email"></label>' +
       '<label>Firma' + ast + '</label><canvas width="600" height="220"></canvas>' +
       '<button type="button" class="borrar">Borrar firma</button>' +
       '<button type="button" class="quitar">Quitar asistente</button>';
@@ -190,6 +200,8 @@
     if (!asistentes.length) faltan.push($('mas'));
     asistentes.forEach(d => {
       ['.nombre', '.puesto'].forEach(s => { const c = d.querySelector(s); if (!c.value.trim()) faltan.push(c); });
+      const email = d.querySelector('.email');
+      if (!email.checkValidity()) faltan.push(email);
       const canvas = d.querySelector('canvas');
       if (!canvas.dataset.firmado) faltan.push(canvas);
     });
@@ -229,7 +241,7 @@
   nuevoAsistente();
 
   form.oninput = form.onchange = revisar;
-  form.onsubmit = e => {
+  form.onsubmit = async e => {
     e.preventDefault();
     const faltan = pendientes();
     if (faltan.length) {
@@ -241,7 +253,33 @@
       faltan[0].scrollIntoView({ block: 'center' });
       return;
     }
-    $('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
+    const valor = id => $(id).value.trim();
+    const datos = { tipo: 'charla', id: idEnvio,
+      actividad: valor('tipo') === 'Otros' ? valor('otroTipo') : valor('tipo'),
+      empresa: valor('empresa') === 'Frimancha Canarias' ? valor('empresa')
+        : valor('empresa') === 'Otros' ? valor('nombreEmpresa') : valor('nombreEmpresa') + ' (' + valor('empresa') + ')',
+      temas: marcados().map(t => t === 'Otros' ? valor('otroTema') : t),
+      asistentes: [...form.querySelectorAll('details')].map(d => ({
+        nombre: d.querySelector('.nombre').value.trim(),
+        dni: d.querySelector('.dni').value.trim(),
+        puesto: d.querySelector('.puesto').value.trim(),
+        email: d.querySelector('.email').value.trim(),
+        firma: d.querySelector('canvas').toDataURL('image/png')
+      })),
+      firma: $('firmaFormador').toDataURL('image/png') };
+    ['centro', 'fecha', 'hora', 'duracion', 'formador', 'puntos', 'material'].forEach(id => datos[id] = valor(id));
+    $('enviar').disabled = true;
+    $('estado').textContent = 'Enviando… espera unos segundos.';
+    try {
+      const r = await (await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(datos) })).json();
+      if (!r.ok) throw new Error(r.error);
+      form.hidden = true;
+      $('hecho').hidden = false;
+      scrollTo(0, 0);
+    } catch (error) {
+      $('estado').textContent = 'No se ha podido confirmar el envío (' + error.message + '). Revisa el correo y, si no ha llegado, pulsa Enviar otra vez.';
+      $('enviar').disabled = false;
+    }
   };
   revisar();
 </script>
