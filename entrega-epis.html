@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registro de entrega de EPIs</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
+  main { max-width: 600px; margin: 0 auto; padding: 20px; }
+  .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
+  h1 { font-size: 1.5rem; text-align: center; }
+  h1, h2 { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
+  h2 { font-size: 1.1rem; margin-top: 28px; }
+  label { display: block; margin: 16px 0 6px; font-weight: bold; }
+  input, select, canvas { width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
+  input, select { padding: 9px; font: inherit; }
+  canvas { display: block; touch-action: none; }
+  .epi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #eee; }
+  .epi span { flex: 1 1 240px; }
+  .epi select { width: auto; min-width: 90px; }
+  .legal { font-size: .9rem; line-height: 1.45; background: #eef5fd; padding: 12px; border-radius: 6px; margin-top: 12px; }
+  .check { font-weight: normal; }
+  .check input { width: auto; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
+  #enviar { background: #0b4f9c; color: #fff; }
+  #enviar:disabled { background: #ccc; border-color: #ccc; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">Volver al inicio</a></p>
+  <img class="logo" src="logo.png" alt="Frimancha Canarias">
+  <h1>Registro de entrega de EPIs</h1>
+
+  <form id="f">
+    <label for="centro">Centro</label>
+    <select id="centro" required>
+      <option value="">Selecciona un centro</option>
+      <option>Frimancha / Montesano La Esperanza</option>
+      <option>Frimancha La Laguna El Ortigal</option>
+      <option>Frimancha Gran Canaria</option>
+      <option>Frimancha / Roper Lanzarote</option>
+    </select>
+    <label for="trabajador">Nombre y apellidos del trabajador/a</label>
+    <input id="trabajador" required>
+    <label for="dni">DNI / NIE</label>
+    <input id="dni" required>
+
+    <div id="epis"></div>
+    <label for="otros">Otros (opcional)</label>
+    <input id="otros">
+
+    <h2>Recepción y obligaciones</h2>
+    <div class="legal">
+      <p>La persona trabajadora arriba identificada recibe de Frimancha Canarias, de forma gratuita y en buen estado de conservación, los equipos de protección individual indicados, necesarios en su puesto de trabajo, conforme a los artículos 14.5 y 17.2 de la Ley 31/1995, de Prevención de Riesgos Laborales, y al Real Decreto 773/1997, modificado por el Real Decreto 1076/2021.</p>
+      <p>Conforme al artículo 29 de la Ley 31/1995 y al artículo 10 del Real Decreto 773/1997, manifiesta conocer su deber de:</p>
+      <ul>
+        <li>Utilizar y cuidar correctamente los equipos.</li>
+        <li>Usar los equipos y la ropa exclusivamente para las funciones de su puesto.</li>
+        <li>Colocarlos después de su uso en el lugar indicado.</li>
+        <li>Informar de inmediato a su superior de cualquier defecto, anomalía o daño que pueda reducir su eficacia protectora.</li>
+      </ul>
+    </div>
+    <label
