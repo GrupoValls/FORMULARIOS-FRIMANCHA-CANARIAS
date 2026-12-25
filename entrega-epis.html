@@ -62,4 +62,96 @@
         <li>Informar de inmediato a su superior de cualquier defecto, anomalía o daño que pueda reducir su eficacia protectora.</li>
       </ul>
     </div>
-    <label
+    <label class="check"><input type="checkbox" required> He recibido los equipos indicados y estoy de acuerdo.</label>
+
+    <h2>Compromiso de devolución</h2>
+    <div class="legal">
+      <p>La persona trabajadora se compromete a devolver los equipos entregados a la finalización de su contrato. El incumplimiento podrá dar lugar a las medidas que correspondan según la normativa y el convenio colectivo aplicables.</p>
+    </div>
+    <label class="check"><input type="checkbox" required> Acepto el compromiso de devolución.</label>
+
+    <label class="check"><input type="checkbox" required> Confirmo que los datos son correctos.</label>
+
+    <label for="email">Indica tu email para que lo puedas firmar digitalmente recibiendo un correo de NEALIA PREVENT - 3G Mobile</label>
+    <input id="email" type="email" required>
+    <label>Firma del trabajador/a</label>
+    <canvas id="firma" width="600" height="220"></canvas>
+    <button type="button" id="borrar">Borrar firma</button>
+    <button type="submit" id="enviar" disabled>Enviar</button>
+    <p id="estado" role="status"></p>
+  </form>
+</main>
+
+<script>
+  const ropa = ['S','M','L','XL','XXL'], grande = [...ropa, 'XXXL'];
+  const pie = ['36','37','38','39','40','41','42','43','44','45'];
+  const grupos = {
+    'Ropa de trabajo': [
+      ['Pantalón fino blanco', grande], ['Pantalón térmico blanco', grande], ['Pantalón de mantenimiento', ropa],
+      ['Camiseta de mantenimiento', ropa], ['Sudadera blanca', grande], ['Chaqueta blanca', grande],
+      ['Chaleco blanco', grande], ['Ropa de agua', grande]
+    ],
+    'Calzado': [['Bota de seguridad blanca', pie], ['Zapato de seguridad blanco', pie], ['Bota de seguridad de mantenimiento', pie],
+      ['Bota alta de frío Super Polar', pie], ['Vadeador', pie]],
+    'Otros EPIs': [
+      ['Protección auditiva', 'UNE-EN 352-1'], ['Gafas / pantalla', 'UNE-EN 166'], ['Casco de seguridad', 'UNE-EN 397'],
+      ['Mascarilla FFP2', 'UNE-EN 149'], ['Braga'], ['Gorro'], ['Burca'],
+      ['Guantes de protección mecánica', 'UNE-EN 388'], ['Guantes de vinilo / nitrilo', 'UNE-EN ISO 374-1'],
+      ['Guantes anticorte', 'UNE-EN 388'], ['Guantes de malla', 'UNE-EN 1082-1'], ['Guantes de frío', 'UNE-EN 511'],
+      ['Guantes de frío (congelación)', 'UNE-EN 511'], ['Delantal de malla', 'UNE-EN ISO 13998'],
+      ['EPIs de soldadura', 'UNE-EN 12477, UNE-EN ISO 11611, UNE-EN 169, UNE-EN 175']
+    ].map(([nombre, norma]) => [nombre, null, norma])
+  };
+
+  const opciones = (texto, lista) => '<option value="">' + texto + '</option>' + lista.map(v => '<option>' + v + '</option>').join('');
+  document.getElementById('epis').innerHTML = Object.entries(grupos).map(([titulo, items]) =>
+    '<h2>' + titulo + '</h2>' + items.map(([nombre, tallas, norma]) =>
+      '<div class="epi"><span>' + nombre + (norma ? ' (' + norma + ')' : '') + '</span>' +
+      (tallas ? '<select class="talla" data-epi="' + nombre + '" aria-label="Talla de ' + nombre + '">' + opciones('Talla', tallas) + '</select>' : '') +
+      '<select class="pedido" aria-label="Unidades de ' + nombre + '">' + opciones('Unidades', ['1','2']) + '</select></div>').join('')).join('');
+
+  const form = document.getElementById('f');
+  const canvas = document.getElementById('firma');
+  const ctx = canvas.getContext('2d');
+  let dibujando = false, firmado = false;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+
+  // Se activa con los datos, al menos un EPI (con su talla) y la firma
+  function revisar() {
+    const completo = [...form.querySelectorAll('[required]')].every(c => c.type === 'checkbox' ? c.checked : c.value.trim() && c.checkValidity());
+    const pedidos = [...form.querySelectorAll('.pedido')].filter(c => c.value);
+    const faltaTalla = pedidos.some(c => { const t = c.parentElement.querySelector('.talla'); return t && !t.value; });
+    const hayEpi = pedidos.length || document.getElementById('otros').value.trim();
+    document.getElementById('enviar').disabled = !(completo && hayEpi && !faltaTalla && firmado);
+  }
+  function punto(e) {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+  }
+  canvas.onpointerdown = e => { dibujando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+  canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); firmado = true; revisar(); };
+  canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
+  document.getElementById('borrar').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); firmado = false; revisar(); };
+
+  // Recuerda centro, nombre y tallas en este dispositivo
+  const recordados = [['centro', document.getElementById('centro')], ['trabajador', document.getElementById('trabajador')], ['email', document.getElementById('email')],
+    ...[...form.querySelectorAll('.talla')].map(c => [c.dataset.epi, c])];
+  let guardado = {};
+  try { guardado = JSON.parse(localStorage.getItem('frimancha_solicitud')) || {}; } catch (e) {}
+  recordados.forEach(([clave, campo]) => {
+    campo.value = guardado[clave] || '';
+    campo.addEventListener('change', () => {
+      guardado[clave] = campo.value;
+      try { localStorage.setItem('frimancha_solicitud', JSON.stringify(guardado)); } catch (e) {}
+    });
+  });
+
+  form.oninput = form.onchange = revisar;
+  form.onsubmit = e => {
+    e.preventDefault();
+    document.getElementById('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
+  };
+</script>
+</body>
+</html>
