@@ -70,7 +70,7 @@
     <p><b>Selecciona al menos un EPI (unidades y talla) <span class="ast">*</span></b></p>
     <div id="epis"></div>
     <label for="otros">Otros (opcional)</label>
-    <input id="otros">
+    <input id="otros" autocomplete="off">
 
     <label>Firma del trabajador/a <span class="ast">*</span></label>
     <canvas id="firma" width="600" height="220"></canvas>
@@ -105,8 +105,8 @@
   document.getElementById('epis').innerHTML = Object.entries(grupos).map(([titulo, items]) =>
     '<h2>' + titulo + '</h2>' + items.map(([nombre, tallas]) =>
       '<div class="epi"><span>' + nombre + '</span>' +
-      (tallas ? '<select class="talla" data-epi="' + nombre + '" aria-label="Talla de ' + nombre + '">' + opciones('Talla', tallas) + '</select>' : '') +
-      '<select class="pedido" aria-label="Unidades de ' + nombre + '">' + opciones('Unidades', ['1','2']) + '</select></div>').join('')).join('');
+      (tallas ? '<select autocomplete="off" class="talla" data-epi="' + nombre + '" aria-label="Talla de ' + nombre + '">' + opciones('Talla', tallas) + '</select>' : '') +
+      '<select autocomplete="off" class="pedido" aria-label="Unidades de ' + nombre + '">' + opciones('Unidades', ['1','2']) + '</select></div>').join('')).join('');
 
   const form = document.getElementById('f');
   const canvas = document.getElementById('firma');
@@ -125,7 +125,7 @@
       if (unidades.value) {
         elegido = true;
         if (talla && !talla.value) faltan.push(talla);
-      } else if (talla && talla.value && talla.dataset.tocada) {
+      } else if (talla && talla.value) {
         elegido = true;
         faltan.push(unidades);
       }
@@ -154,9 +154,8 @@
   canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
   document.getElementById('borrar').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); firmado = false; revisar(); };
 
-  // Recuerda centro, nombre, email y tallas en este dispositivo
-  const recordados = [['centro', document.getElementById('centro')], ['trabajador', document.getElementById('trabajador')], ['email', document.getElementById('email')],
-    ...[...form.querySelectorAll('.talla')].map(c => [c.dataset.epi, c])];
+  // Recuerda centro, nombre y email en este dispositivo
+  const recordados = [['centro', document.getElementById('centro')], ['trabajador', document.getElementById('trabajador')], ['email', document.getElementById('email')]];
   let guardado = {};
   try { guardado = JSON.parse(localStorage.getItem('frimancha_solicitud')) || {}; } catch (e) {}
   recordados.forEach(([clave, campo]) => {
@@ -167,10 +166,6 @@
     });
   });
 
-  // Distingue las tallas elegidas ahora de las recordadas de otra vez
-  form.addEventListener('input', e => {
-    if (e.target.classList.contains('talla')) e.target.dataset.tocada = e.target.value ? '1' : '';
-  }, true);
   form.oninput = form.onchange = revisar;
   form.onsubmit = async e => {
     e.preventDefault();
