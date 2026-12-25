@@ -66,11 +66,10 @@
 
 <script>
   const ropa = ['S','M','L','XL','XXL'], grande = [...ropa, 'XXXL'];
-  const numeros = ['38','40','42','44','46','48','50','52','54','56','58','60'];
-  const pie = ['37','38','39','40','41','42','43','44','45'];
+  const pie = ['36','37','38','39','40','41','42','43','44','45'];
   const grupos = {
     'Ropa de trabajo': [
-      ['Pantalón fino blanco', numeros], ['Pantalón térmico blanco', grande], ['Pantalón de mantenimiento', ropa],
+      ['Pantalón fino blanco', grande], ['Pantalón térmico blanco', grande], ['Pantalón de mantenimiento', ropa],
       ['Camiseta de mantenimiento', ropa], ['Sudadera blanca', grande], ['Chaqueta blanca', grande],
       ['Chaleco blanco', grande], ['Ropa de agua', grande]
     ],
@@ -84,52 +83,4 @@
   const opciones = (texto, lista) => '<option value="">' + texto + '</option>' + lista.map(v => '<option>' + v + '</option>').join('');
   document.getElementById('epis').innerHTML = Object.entries(grupos).map(([titulo, items]) =>
     '<h2>' + titulo + '</h2>' + items.map(([nombre, tallas]) =>
-      '<div class="epi"><span>' + nombre + '</span>' +
-      (tallas ? '<select class="talla" data-epi="' + nombre + '" aria-label="Talla de ' + nombre + '">' + opciones('Talla', tallas) + '</select>' : '') +
-      '<select class="pedido" aria-label="Unidades de ' + nombre + '">' + opciones('Unidades', ['1','2']) + '</select></div>').join('')).join('');
-
-  const form = document.getElementById('f');
-  const canvas = document.getElementById('firma');
-  const ctx = canvas.getContext('2d');
-  let dibujando = false, firmado = false;
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-
-  // Se activa con los datos, al menos un EPI (con su talla) y la firma
-  function revisar() {
-    const completo = [...form.querySelectorAll('[required]')].every(c => c.value.trim());
-    const pedidos = [...form.querySelectorAll('.pedido')].filter(c => c.value);
-    const faltaTalla = pedidos.some(c => { const t = c.parentElement.querySelector('.talla'); return t && !t.value; });
-    const hayEpi = pedidos.length || document.getElementById('otros').value.trim();
-    document.getElementById('enviar').disabled = !(completo && hayEpi && !faltaTalla && firmado);
-  }
-  function punto(e) {
-    const r = canvas.getBoundingClientRect();
-    return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
-  }
-  canvas.onpointerdown = e => { dibujando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
-  canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); firmado = true; revisar(); };
-  canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
-  document.getElementById('borrar').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); firmado = false; revisar(); };
-
-  // Recuerda centro, nombre y tallas en este dispositivo
-  const recordados = [['centro', document.getElementById('centro')], ['trabajador', document.getElementById('trabajador')],
-    ...[...form.querySelectorAll('.talla')].map(c => [c.dataset.epi, c])];
-  let guardado = {};
-  try { guardado = JSON.parse(localStorage.getItem('frimancha_solicitud')) || {}; } catch (e) {}
-  recordados.forEach(([clave, campo]) => {
-    campo.value = guardado[clave] || '';
-    campo.addEventListener('change', () => {
-      guardado[clave] = campo.value;
-      try { localStorage.setItem('frimancha_solicitud', JSON.stringify(guardado)); } catch (e) {}
-    });
-  });
-
-  form.oninput = form.onchange = revisar;
-  form.onsubmit = e => {
-    e.preventDefault();
-    document.getElementById('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
-  };
-</script>
-</body>
-</html>
+      '<div
