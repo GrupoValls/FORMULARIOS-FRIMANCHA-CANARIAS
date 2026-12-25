@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permiso de trabajo en caliente</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
+  main { max-width: 600px; margin: 0 auto; padding: 20px; }
+  .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
+  h1 { font-size: 1.5rem; text-align: center; }
+  h1, h2 { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
+  h2 { font-size: 1.1rem; margin-top: 28px; }
+  label { display: block; margin: 16px 0 6px; font-weight: bold; }
+  input, select, textarea, canvas { width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
+  input, select, textarea { padding: 9px; font: inherit; }
+  canvas { display: block; touch-action: none; }
+  .check { font-weight: normal; margin: 10px 0; }
+  .check input { width: auto; margin-right: 8px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eee; }
+  .item span { flex: 1; }
+  .item select { width: 120px; flex: none; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
+  #enviar { background: #0b4f9c; color: #fff; }
+  #enviar:disabled { background: #ccc; border-color: #ccc; }
+  .resumen { background: #eef5fd; padding: 12px; border-radius: 6px; line-height: 1.6; }
+  #aviso { color: #a00; font-weight: bold; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">Volver al inicio</a></p>
+  <img class="logo" src="logo.png" alt="Frimancha Canarias">
+  <h1>Permiso de trabajo en caliente</h1>
+  <p id="estado" role="status"></p>
+
+  <form id="f">
+    <div id="apertura">
+      <label for="centro">Centro de trabajo</label>
+      <select id="centro" required>
+        <option value="">Selecciona un centro</option>
+        <option>Frimancha / Montesano La Esperanza</option>
+        <option>Frimancha La Laguna El Ortigal</option>
+        <option>Frimancha Gran Canaria</option>
+        <option>Frimancha / Roper Lanzarote</option>
+      </select>
+      <label for="zona">Ubicación / Zona</label>
+      <input id="zona" required>
+      <label for="inicio">Fecha y hora de inicio</label>
+      <input id="inicio" type="datetime-local" required>
+      <label for="fin">Fecha y hora de fin prevista</label>
+      <input id="fin" type="datetime-local" required>
+      <label for="ejecuta">¿Quién realiza el trabajo?</label>
+      <select id="ejecuta" required>
+        <option value="">Elegir</option>
+        <option value="propio">Personal propio</option>
+        <option value="externo">Taller externo</option>
+      </select>
+      <div id="bloque-empresa" hidden><label for="empresa">Nombre del taller externo</label><input id="empresa"></div>
+      <h2>Tipo de trabajo</h2>
+      <div id="tipos"></div>
+      <label class="check"><input type="checkbox" id="hay-otro">Otros</label>
+      <input id="otro-tipo" aria-label="Describe el otro tipo de trabajo" placeholder="Escribe el tipo de trabajo" hidden>
+    </div>
+    <div id="resumen" class="resumen" hidden></div>
+
+    <div id="listas"></div>
+    <div id="bloque-incidencias" hidden><label for="incidencias">Incidencias (obligatorio si marcas "No" durante el trabajo)</label>
+      <textarea id="incidencias" rows="3"></textarea></div>
+
+    <h2 id="titulo-firmas">Firmas</h2>
+    <div id="firmas"></div>
+    <button type="button" id="otro">Añadir otro firmante</button>
+
+    <p id="aviso" role="alert"></p>
+    <button type="submit" id="enviar" disabled>Autorizar inicio</button>
+  </form>
+</main>
+
+<script>
+  // Pega aquí la URL de tu aplicación web de Apps Script (termina en /exec)
+  const URL_SCRIPT = 'PEGA_AQUI_LA_URL';
+
+  const tipos = ['Soldadura eléctrica (MMA, MIG/MAG, TIG)', 'Soldadura oxiacetilénica', 'Oxicorte', 'Corte por plasma',
+    'Corte o desbaste con radial/amoladora', 'Calentamiento mediante llama abierta',
+    'Trabajos en caliente en espacios confinados', 'Trabajos en caliente en altura'];
+  const listas = {
+    antes: ['Antes de iniciar', [
+      'Tareas definidas y evaluadas', 'Formación certificada del personal', 'Permiso de trabajo emitido',
+      'EPIs revisados: pantalla o careta de soldadura, gafas, guantes, ropa resistente al calor, etc.',
+      'Equipos y herramientas revisados y en correcto estado', 'Materiales combustibles o inflamables retirados o protegidos',
+      'Medios de extinción disponibles y operativos', 'Ventilación o extracción establecida cuando proceda',
+      'Señalización y delimitación del área', 'Equipos de extinción disponibles, accesibles y adecuados al riesgo de la intervención']],
+    durante: ['Durante el trabajo', [
+      'Se mantienen las condiciones de seguridad autorizadas', 'Los EPIs y protecciones colectivas se utilizan correctamente',
+      'Los medios de extinción permanecen accesibles y operativos', 'Incidencias anotadas y reportadas']],
+    final: ['Al finalizar', [
+      'Equipos devueltos y revisados: sin daños, almacenados adecuadamente', 'Superficie de trabajo despejada',
+      'Ausencia de focos de ignición, humo o puntos calientes verificada', 'Permiso completado y firmado']]
+  };
+  const $ = id => document.getElementById(id);
+  const form = $('f');
+  const idPermiso = new URLSearchParams(location.search).get('id');
+  const fases = idPermiso ? ['durante', 'final'] : ['antes'];
+  let firmantes = [], contador = 0;
+
+  $('tipos').innerHTML = tipos.map(t => '<label class="check"><input type="checkbox" class="tipo" value="' + t + '">' + t + '</label>').join('');
+  $('listas').innerHTML = fases.map(clave => '<h2>' + listas[clave][0] + '</h2>' + listas[clave][1].map((texto, i) =>
+    '<div class="item"><span>' + texto + '</span><select id="' + clave + i + '" class="' + clave + '" aria-label="' + texto + '" required>' +
+    '<option value="">Elegir</option><option>Sí</option><option>No</option>' +
+    (texto.includes('cuando proceda') ? '<option>No procede</option>' : '') + '</select></div>').join('')).join('');
+
+  // cargo fijo: texto; firmante adicional: desplegable de cargos
+  function anadirFirmante(cargo, obligatorio) {
+    const caja = document.createElement('div'), n = ++contador;
+    caja.innerHTML = (cargo ? '<h2></h2>' : '<label>Cargo</label><select class="cargo"><option>Personal autorizado</option><option>Recurso preventivo</option>' +
+      '<option>Responsable del taller externo</option><option>Técnico BPL</option><option>Otro</option></select>') +
+      '<label>Nombre y apellidos</label><input class="nombre" aria-label="Nombre del firmante ' + n + '">' +
+      '<label>Firma</label><canvas width="600" height="200"></canvas><button type="button" class="borrar">Borrar firma</button>' +
+      (cargo ? '' : '<button type="button" class="quitar">Quitar firmante</button>');
+    if (cargo) caja.querySelector('h2').textContent = cargo + (obligatorio ? '' : ' (opcional)');
+    $('firmas').appendChild(caja);
+    const canvas = caja.querySelector('canvas'), ctx = canvas.getContext('2d');
+    const firmante = { caja, cargo: () => cargo || caja.querySelector('.cargo').value, nombre: caja.querySelector('.nombre'), canvas, firmado: false, obligatorio };
+    let dibujando = false;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    const punto = e => {
+      const r = canvas.getBoundingClientRect();
+      return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+    };
+    canvas.onpointerdown = e => { dibujando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+    canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); firmante.firmado = true; revisar(); };
+    canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
+    caja.querySelector('.borrar').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); firmante.firmado = false; revisar(); };
+    const quitar = caja.querySelector('.quitar');
+    if (quitar) quitar.onclick = () => { caja.remove(); firmantes = firmantes.filter(f => f !== firmante); revisar(); };
+    firmantes.push(firmante);
+    revisar();
+  }
+
+  // Firmas fijas: cambian según quién realiza el trabajo
+  function ponerFirmas(ejecuta) {
+    $('firmas').innerHTML = '';
+    firmantes = [];
+    anadirFirmante('Responsable de mantenimiento', true);
+    if (ejecuta === 'externo') anadirFirmante('Responsable del taller externo', true);
+    else anadirFirmante('Recurso preventivo', false);
+    anadirFirmante('Técnico BPL', false);
+  }
+  // Un firmante opcional en blanco no cuenta
+  const usados = () => firmantes.filter(f => f.obligatorio || f.nombre.value.trim() || f.firmado);
+  const marcados = () => [...[...form.querySelectorAll('.tipo:checked')].map(c => c.value),
+    ...($('hay-otro').checked && $('otro-tipo').value.trim() ? ['Otros: ' + $('otro-tipo').value.trim()] : [])];
+  const respuestas = clave => [...form.querySelectorAll('.' + clave)].map(c => c.value);
+
+  function revisar() {
+    const externo = $('ejecuta').value === 'externo';
+    $('bloque-empresa').hidden = !externo;
+    $('otro-tipo').hidden = !$('hay-otro').checked;
+    let completo = [...form.querySelectorAll('.antes, .durante, .final')].every(c => c.value);
+    if (!idPermiso) {
+      completo = completo && ['centro', 'zona', 'inicio', 'fin', 'ejecuta'].every(id => $(id).value.trim()) &&
+        marcados().length > 0 && (!$('hay-otro').checked || $('otro-tipo').value.trim() !== '') && (!externo || $('empresa').value.trim() !== '');
+    }
+    // Toda firma empezada necesita nombre y firma
+    completo = completo && firmantes.length > 0 && usados().every(f => f.nombre.value.trim() && f.firmado);
+    let aviso = '';
+    if (respuestas('antes').includes('No')) aviso = 'No se puede iniciar el trabajo: hay una condición previa sin cumplir.';
+    else if (respuestas('final').includes('No')) aviso = 'No se puede cerrar el permiso: hay una comprobación final sin cumplir.';
+    else if (!idPermiso && $('inicio').value && $('fin').value && $('fin').value <= $('inicio').value) aviso = 'La hora de fin debe ser posterior a la de inicio.';
+    else if (respuestas('durante').includes('No') && !$('incidencias').value.trim()) aviso = 'Describe la incidencia.';
+    $('aviso').textContent = aviso;
+    $('enviar').disabled = !(completo && !aviso);
+  }
+
+  async function llamar(url, opciones) {
+    const r = await (await fetch(url, opciones)).json();
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  }
+
+  form.oninput = revisar;
+  form.onchange = e => {
+    if (e.target.id === 'ejecuta') ponerFirmas(e.target.value);
+    revisar();
+  };
+  $('otro').onclick = () => anadirFirmante(null, false);
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const datos = {
+      accion: idPermiso ? 'cerrar' : 'abrir',
+      firmas: usados().map(f => ({ cargo: f.cargo(), nombre: f.nombre.value.trim(), firma: f.canvas.toDataURL('image/png') }))
+    };
+    if (idPermiso) Object.assign(datos, { id: idPermiso, durante: respuestas('durante'), final: respuestas('final'), incidencias: $('incidencias').value });
+    else {
+      ['centro', 'zona', 'inicio', 'fin', 'ejecuta', 'empresa'].forEach(id => datos[id] = $(id).value);
+      Object.assign(datos, { tipos: marcados(), antes: respuestas('antes') });
+    }
+    if (URL_SCRIPT === 'PEGA_AQUI_LA_URL') {
+      $('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
+      scrollTo(0, 0);
+      return;
+    }
+    $('enviar').disabled = true;
+    $('estado').textContent = 'Enviando…';
+    try {
+      await llamar(URL_SCRIPT, { method: 'POST', body: JSON.stringify(datos) });
+      form.hidden = true;
+      $('estado').textContent = idPermiso ? 'Permiso CERRADO. Se ha enviado el PDF completo.' : 'Permiso ABIERTO. Se ha enviado un correo con el enlace para cerrarlo.';
+    } catch (err) {
+      $('estado').textContent = 'No se ha podido confirmar el envío (' + err.message + '). Revisa el correo antes de repetirlo.';
+      $('enviar').disabled = false;
+    }
+    scrollTo(0, 0);
+  };
+
+  async function cargarCierre() {
+    $('apertura').hidden = true;
+    form.hidden = true;
+    $('bloque-incidencias').hidden = false;
+    $('enviar').textContent = 'Cerrar permiso';
+    $('estado').textContent = 'Cargando permiso…';
+    try {
+      const p = (await llamar(URL_SCRIPT + '?id=' + encodeURIComponent(idPermiso))).permiso;
+      if (p.estado !== 'ABIERTO') { $('estado').textContent = 'Este permiso ya está cerrado.'; return; }
+      const filas = [['Centro', p.centro], ['Zona', p.zona], ['Inicio', p.inicio.replace('T', ' ')], ['Fin previsto', p.fin.replace('T', ' ')],
+        ['Realiza', p.ejecuta === 'externo' ? p.empresa : 'Personal propio'], ['Trabajo', p.tipos.join(', ')]];
+      filas.forEach(([t, v]) => {
+        const fila = document.createElement('div'), titulo = document.createElement('b');
+        titulo.textContent = t + ': ';
+        fila.append(titulo, v);
+        $('resumen').appendChild(fila);
+      });
+      $('resumen').hidden = false;
+      form.hidden = false;
+      $('estado').textContent = '';
+      $('titulo-firmas').textContent = 'Firmas de cierre';
+      ponerFirmas(p.ejecuta);
+      firmantes.forEach(f => {
+        const previo = p.firmas.find(x => x.cargo === f.cargo());
+        if (previo && f.obligatorio) f.nombre.value = previo.nombre;
+      });
+      revisar();
+    } catch (err) {
+      $('estado').textContent = 'No se ha podido cargar el permiso: ' + err.message;
+    }
+  }
+
+  if (idPermiso) cargarCierre();
+  else ponerFirmas();
+</script>
+</body>
+</html>
