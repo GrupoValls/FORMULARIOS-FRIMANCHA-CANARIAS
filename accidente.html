@@ -110,6 +110,14 @@
     e.preventDefault();
     document.getElementById('estado').textContent = 'Formulario completo. El envío todavía no está conectado.';
   };
+   // Recuerda nombre y email del responsable en este dispositivo
+  ['responsable', 'email'].forEach(id => {
+    const campo = document.getElementById(id);
+    try { campo.value = localStorage.getItem('frimancha_' + id) || ''; } catch (e) {}
+    campo.addEventListener('change', () => {
+      try { localStorage.setItem('frimancha_' + id, campo.value); } catch (e) {}
+    });
+  });
 </script>
 </body>
 </html>
