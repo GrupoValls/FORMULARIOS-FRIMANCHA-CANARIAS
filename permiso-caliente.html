@@ -22,8 +22,11 @@
   .item span { flex: 1; }
   .item select { width: 120px; flex: none; }
   button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
-  #enviar { background: #0b4f9c; color: #fff; }
-  #enviar:disabled { background: #ccc; border-color: #ccc; }
+  #enviar { background: #ccc; border-color: #ccc; color: #222; }
+  #enviar.listo { background: #0b4f9c; border-color: #0b4f9c; color: #fff; }
+  .nota { font-size: .85rem; color: #444; text-align: center; }
+  .ast { color: #c00; }
+  .falta { border: 2px solid #c00 !important; border-radius: 6px; background: #fff0f0 !important; }
   .resumen { background: #eef5fd; padding: 12px; border-radius: 6px; line-height: 1.6; }
   #aviso { color: #a00; font-weight: bold; }
 </style>
@@ -33,11 +36,12 @@
   <p><a href="index.html">Volver al inicio</a></p>
   <img class="logo" src="logo.png" alt="Frimancha Canarias">
   <h1>Permiso de trabajo en caliente</h1>
+  <p class="nota" id="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de autorizar el inicio.</p>
   <p id="estado" role="status"></p>
 
-  <form id="f">
+  <form id="f" novalidate>
     <div id="apertura">
-      <label for="centro">Centro de trabajo</label>
+      <label for="centro">Centro de trabajo <span class="ast">*</span></label>
       <select id="centro" required>
         <option value="">Selecciona un centro</option>
         <option>Frimancha / Montesano La Esperanza</option>
@@ -45,20 +49,20 @@
         <option>Frimancha Gran Canaria</option>
         <option>Frimancha / Roper Lanzarote</option>
       </select>
-      <label for="zona">Ubicación / Zona</label>
+      <label for="zona">Ubicación / Zona <span class="ast">*</span></label>
       <input id="zona" required>
-      <label for="inicio">Fecha y hora de inicio</label>
+      <label for="inicio">Fecha y hora de inicio <span class="ast">*</span></label>
       <input id="inicio" type="datetime-local" required>
-      <label for="fin">Fecha y hora de fin prevista</label>
+      <label for="fin">Fecha y hora de fin prevista <span class="ast">*</span></label>
       <input id="fin" type="datetime-local" required>
-      <label for="ejecuta">¿Quién realiza el trabajo?</label>
+      <label for="ejecuta">¿Quién realiza el trabajo? <span class="ast">*</span></label>
       <select id="ejecuta" required>
         <option value="">Elegir</option>
         <option value="propio">Personal propio</option>
         <option value="externo">Taller externo</option>
       </select>
-      <div id="bloque-empresa" hidden><label for="empresa">Nombre del taller externo</label><input id="empresa"></div>
-      <h2>Tipo de trabajo</h2>
+      <div id="bloque-empresa" hidden><label for="empresa">Nombre del taller externo <span class="ast">*</span></label><input id="empresa"></div>
+      <h2>Tipo de trabajo <span class="ast">*</span></h2>
       <div id="tipos"></div>
       <label class="check"><input type="checkbox" id="hay-otro">Otros</label>
       <input id="otro-tipo" aria-label="Describe el otro tipo de trabajo" placeholder="Escribe el tipo de trabajo" hidden>
@@ -74,7 +78,7 @@
     <button type="button" id="otro">Añadir otro firmante</button>
 
     <p id="aviso" role="alert"></p>
-    <button type="submit" id="enviar" disabled>Autorizar inicio</button>
+    <button type="submit" id="enviar">Autorizar inicio</button>
   </form>
 </main>
 
@@ -103,23 +107,27 @@
   const form = $('f');
   const idPermiso = new URLSearchParams(location.search).get('id');
   const fases = idPermiso ? ['durante', 'final'] : ['antes'];
-  let firmantes = [], contador = 0;
+  let firmantes = [], contador = 0, intentado = false;
 
   $('tipos').innerHTML = tipos.map(t => '<label class="check"><input type="checkbox" class="tipo" value="' + t + '">' + t + '</label>').join('');
   $('listas').innerHTML = fases.map(clave => '<h2>' + listas[clave][0] + '</h2>' + listas[clave][1].map((texto, i) =>
-    '<div class="item"><span>' + texto + '</span><select id="' + clave + i + '" class="' + clave + '" aria-label="' + texto + '" required>' +
-    '<option value="">Elegir</option><option>Sí</option><option>No</option>' +
-    (texto.includes('cuando proceda') ? '<option>No procede</option>' : '') + '</select></div>').join('')).join('');
+    '<div class="item"><span>' + texto + ' <span class="ast">*</span></span><select id="' + clave + i + '" class="' + clave + '" aria-label="' + texto + '" required>' +
+    '<option value="">Elegir</option><option>Sí</option><option>No</option><option>NP</option></select></div>').join('')).join('');
 
   // cargo fijo: texto; firmante adicional: desplegable de cargos
   function anadirFirmante(cargo, obligatorio) {
     const caja = document.createElement('div'), n = ++contador;
+    const ast = obligatorio ? ' <span class="ast">*</span>' : '';
     caja.innerHTML = (cargo ? '<h2></h2>' : '<label>Cargo</label><select class="cargo"><option>Personal autorizado</option><option>Recurso preventivo</option>' +
       '<option>Responsable del taller externo</option><option>Técnico BPL</option><option>Otro</option></select>') +
-      '<label>Nombre y apellidos</label><input class="nombre" aria-label="Nombre del firmante ' + n + '">' +
-      '<label>Firma</label><canvas width="600" height="200"></canvas><button type="button" class="borrar">Borrar firma</button>' +
+      '<label>Nombre y apellidos' + ast + '</label><input class="nombre" aria-label="Nombre del firmante ' + n + '">' +
+      '<label>Firma' + ast + '</label><canvas width="600" height="200"></canvas><button type="button" class="borrar">Borrar firma</button>' +
       (cargo ? '' : '<button type="button" class="quitar">Quitar firmante</button>');
-    if (cargo) caja.querySelector('h2').textContent = cargo + (obligatorio ? '' : ' (opcional)');
+    if (cargo) {
+      const titulo = caja.querySelector('h2');
+      titulo.textContent = cargo + (obligatorio ? '' : ' (opcional)');
+      titulo.insertAdjacentHTML('beforeend', ast);
+    }
     $('firmas').appendChild(caja);
     const canvas = caja.querySelector('canvas'), ctx = canvas.getContext('2d');
     const firmante = { caja, cargo: () => cargo || caja.querySelector('.cargo').value, nombre: caja.querySelector('.nombre'), canvas, firmado: false, obligatorio };
@@ -155,24 +163,41 @@
     ...($('hay-otro').checked && $('otro-tipo').value.trim() ? ['Otros: ' + $('otro-tipo').value.trim()] : [])];
   const respuestas = clave => [...form.querySelectorAll('.' + clave)].map(c => c.value);
 
-  function revisar() {
-    const externo = $('ejecuta').value === 'externo';
-    $('bloque-empresa').hidden = !externo;
-    $('otro-tipo').hidden = !$('hay-otro').checked;
-    let completo = [...form.querySelectorAll('.antes, .durante, .final')].every(c => c.value);
+  // Devuelve los campos que faltan o están mal
+  function pendientes() {
+    const faltan = [], vacio = id => !$(id).value.trim();
     if (!idPermiso) {
-      completo = completo && ['centro', 'zona', 'inicio', 'fin', 'ejecuta'].every(id => $(id).value.trim()) &&
-        marcados().length > 0 && (!$('hay-otro').checked || $('otro-tipo').value.trim() !== '') && (!externo || $('empresa').value.trim() !== '');
+      ['centro', 'zona', 'inicio', 'fin', 'ejecuta'].filter(vacio).forEach(id => faltan.push($(id)));
+      if ($('ejecuta').value === 'externo' && vacio('empresa')) faltan.push($('empresa'));
+      if ($('hay-otro').checked && vacio('otro-tipo')) faltan.push($('otro-tipo'));
+      else if (!marcados().length) faltan.push($('tipos'));
+      if ($('inicio').value && $('fin').value && $('fin').value <= $('inicio').value) faltan.push($('fin'));
     }
-    // Toda firma empezada necesita nombre y firma
-    completo = completo && firmantes.length > 0 && usados().every(f => f.nombre.value.trim() && f.firmado);
+    form.querySelectorAll('.antes, .durante, .final').forEach(c => {
+      if (!c.value || (c.value === 'No' && !c.classList.contains('durante'))) faltan.push(c);
+    });
+    if (respuestas('durante').includes('No') && vacio('incidencias')) faltan.push($('incidencias'));
+    usados().forEach(f => {
+      if (!f.nombre.value.trim()) faltan.push(f.nombre);
+      if (!f.firmado) faltan.push(f.canvas);
+    });
+    return faltan;
+  }
+
+  function revisar() {
+    $('bloque-empresa').hidden = $('ejecuta').value !== 'externo';
+    $('otro-tipo').hidden = !$('hay-otro').checked;
+    const faltan = pendientes();
     let aviso = '';
     if (respuestas('antes').includes('No')) aviso = 'No se puede iniciar el trabajo: hay una condición previa sin cumplir.';
     else if (respuestas('final').includes('No')) aviso = 'No se puede cerrar el permiso: hay una comprobación final sin cumplir.';
     else if (!idPermiso && $('inicio').value && $('fin').value && $('fin').value <= $('inicio').value) aviso = 'La hora de fin debe ser posterior a la de inicio.';
-    else if (respuestas('durante').includes('No') && !$('incidencias').value.trim()) aviso = 'Describe la incidencia.';
+    else if (intentado && faltan.length) aviso = 'Faltan datos obligatorios: revisa lo marcado en rojo.';
     $('aviso').textContent = aviso;
-    $('enviar').disabled = !(completo && !aviso);
+    $('enviar').classList.toggle('listo', !faltan.length);
+    // El rojo aparece al pulsar el botón y se quita al completar cada dato
+    form.querySelectorAll('.falta').forEach(c => c.classList.remove('falta'));
+    if (intentado) faltan.forEach(c => c.classList.add('falta'));
   }
 
   async function llamar(url, opciones) {
@@ -190,6 +215,13 @@
 
   form.onsubmit = async e => {
     e.preventDefault();
+    const faltan = pendientes();
+    if (faltan.length) {
+      intentado = true;
+      revisar();
+      faltan[0].scrollIntoView({ block: 'center' });
+      return;
+    }
     const datos = {
       accion: idPermiso ? 'cerrar' : 'abrir',
       firmas: usados().map(f => ({ cargo: f.cargo(), nombre: f.nombre.value.trim(), firma: f.canvas.toDataURL('image/png') }))
@@ -222,6 +254,7 @@
     form.hidden = true;
     $('bloque-incidencias').hidden = false;
     $('enviar').textContent = 'Cerrar permiso';
+    $('nota').innerHTML = 'Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de cerrar el permiso.';
     $('estado').textContent = 'Cargando permiso…';
     try {
       const p = (await llamar(URL_SCRIPT + '?id=' + encodeURIComponent(idPermiso))).permiso;
