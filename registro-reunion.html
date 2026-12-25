@@ -9,7 +9,7 @@
   body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
   main { max-width: 600px; margin: 0 auto; padding: 20px; }
   .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
-  header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
+  header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; margin-bottom: 40px; }
   h1 { font-size: 1.5rem; text-align: center; margin-bottom: 6px; }
   h2 { font-size: 1.1rem; margin-top: 28px; border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
   h3 { font-size: 1rem; color: #0b4f9c; margin: 24px 0 8px; }
@@ -26,6 +26,9 @@
   .ast { color: #c00; }
   .falta { border: 2px solid #c00 !important; border-radius: 6px; background: #fff0f0 !important; }
   #aviso { color: #a00; font-weight: bold; }
+  /* En el móvil, fecha y hora con el mismo tamaño que el resto */
+  input[type=date], input[type=time], input[type=datetime-local] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 40px; }
+  input::-webkit-date-and-time-value { text-align: left; }
 </style>
 </head>
 <body>
