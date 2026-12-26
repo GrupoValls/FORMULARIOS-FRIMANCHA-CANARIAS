@@ -115,6 +115,7 @@
   function abrir(si) {
     $('chat-caja').hidden = !si;
     $('chat-boton').hidden = si;
+    sujetar(si);
     if (si) {
       if (!$('chat-lista').children.length) mensaje('Hola. Puedo ayudarte a buscar en la normativa y los documentos de prevención. ¿Qué quieres saber?');
       // En el móvil no se enfoca: así el teclado no tapa el chat al abrirlo
@@ -123,22 +124,51 @@
     }
   }
 
-  // En el móvil, el chat ocupa solo el hueco que deja libre el teclado
+  // En el móvil, el chat ocupa la pantalla que deja libre el teclado
   const tactil = window.matchMedia('(pointer: coarse)').matches;
   const vista = window.visualViewport;
+  let posicion = null; // dónde estaba la página al abrir el chat
+
   function ajustar() {
     if (!tactil || !vista || $('chat-caja').hidden) return;
     const caja = $('chat-caja').style;
-    caja.top = (vista.offsetTop + 8) + 'px';
+    if (window.innerWidth <= 600) {
+      caja.left = caja.right = '0';
+      caja.width = '100%';
+      caja.maxWidth = 'none';
+      caja.borderRadius = '0';
+    }
+    caja.top = vista.offsetTop + 'px';
     caja.bottom = 'auto';
-    caja.height = (vista.height - 16) + 'px';
+    caja.height = vista.height + 'px';
     caja.maxHeight = 'none';
     $('chat-lista').scrollTop = $('chat-lista').scrollHeight;
+  }
+  // El iPhone tarda en sacar el teclado: se vuelve a medir varias veces
+  function ajustarVarias() {
+    [50, 300, 600, 1000].forEach(t => setTimeout(ajustar, t));
+  }
+  // Se sujeta la página de fondo para que el iPhone no la desplace
+  function sujetar(si) {
+    if (!tactil) return;
+    const fondo = document.body.style;
+    if (si && posicion === null) {
+      posicion = window.scrollY;
+      fondo.position = 'fixed';
+      fondo.top = -posicion + 'px';
+      fondo.left = fondo.right = '0';
+    } else if (!si && posicion !== null) {
+      fondo.position = fondo.top = fondo.left = fondo.right = '';
+      window.scrollTo(0, posicion);
+      posicion = null;
+    }
   }
   if (vista) {
     vista.addEventListener('resize', ajustar);
     vista.addEventListener('scroll', ajustar);
   }
+  $('chat-texto').addEventListener('focus', ajustarVarias);
+  $('chat-texto').addEventListener('blur', ajustarVarias);
 
   $('chat-boton').onclick = () => abrir(true);
   $('chat-cerrar').onclick = () => abrir(false);
