@@ -9,15 +9,17 @@
   body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
   main { max-width: 600px; margin: 0 auto; padding: 20px; }
   .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
-  header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; margin-bottom: 24px; }
-  h1 { font-size: 1.5rem; text-align: center; margin-bottom: 6px; }
+  header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; margin-bottom: 40px; }
+  h1 { font-size: calc(1.5rem + 5pt); text-align: center; margin-bottom: 6px; }
   .check { font-weight: normal; margin: 10px 0; }
-  .check input { width: auto; margin-right: 8px; }
   .legal { font-size: .9rem; line-height: 1.45; background: #eef5fd; padding: 12px; border-radius: 6px; }
   h2 { font-size: 1.1rem; margin-top: 28px; border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
   label { display: block; margin: 16px 0 6px; font-weight: bold; }
   input, select, textarea, canvas { width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
-  input, select, textarea { padding: 9px; font: inherit; }
+  input, select, textarea { padding: 9px; font: inherit; font-weight: normal; }
+  input[type=checkbox] { width: auto; margin-right: 8px; }
+  .tarde { font-weight: normal; }
+  #borrador { background: #eef5fd; padding: 10px 12px; border-radius: 6px; font-size: .9rem; }
   canvas { display: block; touch-action: none; }
   details { border: 1px solid #ccd9ea; border-radius: 6px; padding: 4px 12px 12px; margin-top: 12px; }
   summary { padding: 8px 0; font-weight: bold; cursor: pointer; }
@@ -45,10 +47,13 @@
 
   <div id="hecho" hidden>
     <p><b>Registro de charla enviado correctamente.</b> La copia llega a los correos indicados.</p>
+    <p id="notaTarde" hidden>Quienes faltan han recibido un enlace para firmar.</p>
     <button type="button" onclick="location.reload()">Registrar otra charla</button>
   </div>
 
   <form id="f" novalidate>
+    <div id="borrador" hidden>Se ha recuperado un borrador sin enviar.
+      <button type="button" id="descartar">Descartar y empezar de cero</button></div>
     <label for="centro">Centro <span class="ast">*</span></label>
     <select id="centro" required>
       <option value="">Selecciona un centro</option>
@@ -57,10 +62,8 @@
       <option>Frimancha Gran Canaria</option>
       <option>Frimancha / Roper Lanzarote</option>
     </select>
-    <label for="fecha">Fecha <span class="ast">*</span></label>
-    <input id="fecha" type="date" required>
-    <label for="hora">Hora <span class="ast">*</span></label>
-    <input id="hora" type="time" required>
+    <label for="cuando">Día y hora de la charla <span class="ast">*</span></label>
+    <input id="cuando" type="datetime-local" required>
     <label for="duracion">Duración (minutos) <span class="ast">*</span></label>
     <input id="duracion" type="number" min="1" inputmode="numeric" required>
     <label for="tipo">Tipo <span class="ast">*</span></label>
@@ -125,15 +128,20 @@
     <button type="button" id="borrarFormador">Borrar firma</button>
 
     <p id="aviso" role="alert"></p>
-    <button type="submit" id="enviar">Enviar</button>
+    <button type="submit" id="enviar">Finalizar informe</button>
     <p id="estado" role="status"></p>
   </form>
+
+  <footer style="margin-top:56px;padding:20px 0 40px;border-top:2px solid #0b4f9c;text-align:center;font-size:.85rem;line-height:1.6;color:#555">
+    Departamento de Bienestar y Prevención Laboral<br>
+    © 2027 Frimancha Canarias
+  </footer>
 </main>
 
 <script>
   // Pega aquí la URL de tu aplicación web de Apps Script (termina en /exec)
   const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbwInD3j-JU_v755SwUoyo6F6kzRrph4c9ILJpxl_piyYOeTkrF00i5fh2E65ntUFbak/exec';
-  const idEnvio = Date.now() + '-' + Math.random().toString(36).slice(2);
+  let idEnvio = Date.now() + '-' + Math.random().toString(36).slice(2);
 
   const $ = id => document.getElementById(id);
   const form = $('f');
@@ -150,39 +158,88 @@
       const r = canvas.getBoundingClientRect();
       return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
     };
-    canvas.onpointerdown = e => { dibujando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+    canvas.onpointerdown = e => {
+      if (canvas.dataset.bloqueado) return;
+      dibujando = true; canvas.setPointerCapture(e.pointerId); delete canvas.guardada;
+      ctx.beginPath(); ctx.moveTo(...punto(e));
+    };
     canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); canvas.dataset.firmado = '1'; revisar(); };
-    canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
-    botonBorrar.onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); delete canvas.dataset.firmado; revisar(); };
+    canvas.onpointerup = canvas.onpointercancel = () => { dibujando = false; guardar(); };
+    canvas.limpiar = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); delete canvas.dataset.firmado; delete canvas.guardada; };
+    botonBorrar.onclick = () => { canvas.limpiar(); revisar(); };
   }
 
-  const completo = d => d.querySelector('.nombre').value.trim() && d.querySelector('.puesto').value.trim() &&
-    d.querySelector('canvas').dataset.firmado && d.querySelector('.email').checkValidity();
+  // Firma como texto (para enviarla o guardarla en el borrador) y al revés
+  const leerFirma = canvas => canvas.dataset.firmado ? canvas.guardada || canvas.toDataURL('image/png') : '';
+  function ponerFirma(canvas, firma) {
+    if (!firma) return;
+    const imagen = new Image();
+    canvas.dataset.firmado = '1';
+    canvas.guardada = firma;
+    imagen.onload = () => canvas.getContext('2d').drawImage(imagen, 0, 0);
+    imagen.src = firma;
+  }
+
+  const luego = d => d.querySelector('.luego').checked;
+  const faltaEn = d => {
+    const faltan = ['.nombre', '.puesto'].map(s => d.querySelector(s)).filter(c => !c.value.trim());
+    const email = d.querySelector('.email'), canvas = d.querySelector('canvas');
+    if (!email.checkValidity() || (luego(d) && !email.value.trim())) faltan.push(email);
+    if (!luego(d) && !canvas.dataset.firmado) faltan.push(canvas);
+    return faltan;
+  };
+  const completo = d => !faltaEn(d).length;
+  const bloques = () => [...$('asistentes').querySelectorAll('details')];
+
+  function cerrar(d, si) {
+    if (si) d.dataset.cerrado = '1'; else delete d.dataset.cerrado;
+    d.querySelectorAll('input, .borrar').forEach(c => c.disabled = si);
+    const canvas = d.querySelector('canvas');
+    if (si) canvas.dataset.bloqueado = '1'; else delete canvas.dataset.bloqueado;
+    d.querySelector('.fin').hidden = si;
+    d.querySelector('.corregir').hidden = !si;
+    if (si) d.open = false;
+  }
 
   // Cada asistente es un bloque plegable con sus datos y su firma
-  function nuevoAsistente() {
+  function nuevoAsistente(abrir = true) {
     // Pliega los que ya están completos
-    form.querySelectorAll('details').forEach(d => { if (completo(d)) d.open = false; });
+    bloques().forEach(d => { if (completo(d)) d.open = false; });
     const d = document.createElement('details');
-    d.open = true;
+    d.open = abrir;
     d.innerHTML = '<summary></summary>' +
       '<label>Nombre y apellidos' + ast + '<input class="nombre"></label>' +
       '<label>DNI / NIE (opcional)<input class="dni"></label>' +
       '<label>Puesto' + ast + '<input class="puesto"></label>' +
-      '<label>Email (opcional, para recibir copia)<input class="email" type="email"></label>' +
-      '<label>Firma' + ast + '</label><canvas width="600" height="220"></canvas>' +
-      '<button type="button" class="borrar">Borrar firma</button>' +
+      '<label><span class="etiquetaEmail">Email (opcional)</span><input class="email" type="email"></label>' +
+      '<label class="tarde"><input type="checkbox" class="luego">Firmará más tarde (enlace por email)</label>' +
+      '<div class="zonaFirma"><label>Firma' + ast + '</label><canvas width="600" height="220"></canvas>' +
+      '<button type="button" class="borrar">Borrar firma</button></div>' +
+      '<button type="button" class="fin">Finalizar firma</button>' +
+      '<button type="button" class="corregir" hidden>Corregir</button>' +
       '<button type="button" class="quitar">Quitar asistente</button>';
-    prepararFirma(d.querySelector('canvas'), d.querySelector('.borrar'));
+    const canvas = d.querySelector('canvas');
+    prepararFirma(canvas, d.querySelector('.borrar'));
+    // Cierra el bloque si está completo; si no, marca lo que falta
+    d.querySelector('.fin').onclick = () => {
+      if (faltaEn(d).length) { d.dataset.intentado = '1'; revisar(); return; }
+      cerrar(d, true);
+      revisar();
+    };
+    d.querySelector('.corregir').onclick = () => { canvas.limpiar(); cerrar(d, false); d.open = true; revisar(); };
     d.querySelector('.quitar').onclick = () => { d.remove(); revisar(); };
     $('asistentes').appendChild(d);
     titulos();
   }
 
   function titulos() {
-    form.querySelectorAll('details').forEach((d, i) => {
+    bloques().forEach((d, i) => {
       const nombre = d.querySelector('.nombre').value.trim();
-      d.querySelector('summary').textContent = (completo(d) ? '✓ ' : '') + (nombre || 'Asistente ' + (i + 1));
+      const marca = !d.dataset.cerrado ? '' : luego(d) ? '⏳ ' : '✓ ';
+      d.querySelector('summary').textContent = marca + (nombre || 'Asistente ' + (i + 1)) +
+        (d.dataset.cerrado && luego(d) ? ' (firmará más tarde)' : '');
+      d.querySelector('.zonaFirma').hidden = luego(d);
+      d.querySelector('.etiquetaEmail').innerHTML = luego(d) ? 'Email' + ast : 'Email (opcional)';
     });
   }
 
@@ -196,15 +253,8 @@
     const temas = marcados();
     if (!temas.length) faltan.push($('temas'));
     if (temas.includes('Otros') && !$('otroTema').value.trim()) faltan.push($('otroTema'));
-    const asistentes = [...form.querySelectorAll('details')];
-    if (!asistentes.length) faltan.push($('mas'));
-    asistentes.forEach(d => {
-      ['.nombre', '.puesto'].forEach(s => { const c = d.querySelector(s); if (!c.value.trim()) faltan.push(c); });
-      const email = d.querySelector('.email');
-      if (!email.checkValidity()) faltan.push(email);
-      const canvas = d.querySelector('canvas');
-      if (!canvas.dataset.firmado) faltan.push(canvas);
-    });
+    if (!bloques().length) faltan.push($('mas'));
+    bloques().forEach(d => faltan.push(...faltaEn(d)));
     if (!$('firmaFormador').dataset.firmado) faltan.push($('firmaFormador'));
     return faltan;
   }
@@ -219,16 +269,56 @@
     $('enviar').classList.toggle('listo', !faltan.length);
     form.querySelectorAll('.falta').forEach(c => c.classList.remove('falta'));
     if (intentado) faltan.forEach(c => c.classList.add('falta'));
+    form.querySelectorAll('details[data-intentado]').forEach(d => faltaEn(d).forEach(c => c.classList.add('falta')));
+    guardar();
     $('aviso').textContent = intentado && faltan.length ? 'Faltan datos obligatorios: revisa lo marcado en rojo.' : '';
   }
 
   $('mas').onclick = () => { nuevoAsistente(); revisar(); };
   prepararFirma($('firmaFormador'), $('borrarFormador'));
 
-  // Fecha y hora de hoy ya puestas
-  const ahora = new Date(), dos = n => String(n).padStart(2, '0');
-  $('fecha').value = ahora.getFullYear() + '-' + dos(ahora.getMonth() + 1) + '-' + dos(ahora.getDate());
-  $('hora').value = dos(ahora.getHours()) + ':' + dos(ahora.getMinutes());
+  // Borrador automático en este dispositivo (incluye las firmas)
+  const BORRADOR = 'frimancha_charla_borrador';
+  const CAMPOS = ['centro', 'cuando', 'duracion', 'tipo', 'otroTipo', 'empresa', 'nombreEmpresa', 'formador', 'otroTema', 'puntos', 'material'];
+  let listo = false;
+
+  function guardar() {
+    if (!listo) return;
+    const b = { id: idEnvio, campos: {}, temas: marcados(), firma: leerFirma($('firmaFormador')) };
+    CAMPOS.forEach(id => b.campos[id] = $(id).value);
+    b.asistentes = bloques().map(d => ({
+      nombre: d.querySelector('.nombre').value,
+      dni: d.querySelector('.dni').value,
+      puesto: d.querySelector('.puesto').value,
+      email: d.querySelector('.email').value,
+      luego: luego(d),
+      cerrado: !!d.dataset.cerrado,
+      firma: leerFirma(d.querySelector('canvas'))
+    }));
+    const algo = b.campos.cuando || b.campos.puntos || b.temas.length || b.asistentes.some(p => p.nombre || p.firma);
+    try {
+      if (algo) localStorage.setItem(BORRADOR, JSON.stringify(b)); else localStorage.removeItem(BORRADOR);
+    } catch (e) {}
+  }
+
+  function recuperar() {
+    let b;
+    try { b = JSON.parse(localStorage.getItem(BORRADOR)); } catch (e) {}
+    if (!b) return false;
+    idEnvio = b.id;
+    CAMPOS.forEach(id => $(id).value = b.campos[id] || '');
+    form.querySelectorAll('[name=tema]').forEach(c => c.checked = b.temas.includes(c.value));
+    ponerFirma($('firmaFormador'), b.firma);
+    b.asistentes.forEach(p => {
+      nuevoAsistente(!p.cerrado);
+      const d = bloques().pop();
+      ['nombre', 'dni', 'puesto', 'email'].forEach(c => d.querySelector('.' + c).value = p[c]);
+      d.querySelector('.luego').checked = p.luego;
+      ponerFirma(d.querySelector('canvas'), p.firma);
+      if (p.cerrado) cerrar(d, true);
+    });
+    return true;
+  }
 
   // Recuerda centro, empresa y formador en este dispositivo
   ['centro', 'empresa', 'nombreEmpresa', 'formador'].forEach(id => {
@@ -238,7 +328,13 @@
     });
   });
 
-  nuevoAsistente();
+  if (recuperar()) $('borrador').hidden = false; else nuevoAsistente();
+  $('descartar').onclick = () => {
+    if (!confirm('¿Seguro que quieres borrar el borrador?')) return;
+    listo = false;
+    try { localStorage.removeItem(BORRADOR); } catch (e) {}
+    location.reload();
+  };
 
   form.oninput = form.onchange = revisar;
   form.onsubmit = async e => {
@@ -259,28 +355,36 @@
       empresa: valor('empresa') === 'Frimancha Canarias' ? valor('empresa')
         : valor('empresa') === 'Otros' ? valor('nombreEmpresa') : valor('nombreEmpresa') + ' (' + valor('empresa') + ')',
       temas: marcados().map(t => t === 'Otros' ? valor('otroTema') : t),
-      asistentes: [...form.querySelectorAll('details')].map(d => ({
+      asistentes: bloques().map(d => ({
         nombre: d.querySelector('.nombre').value.trim(),
         dni: d.querySelector('.dni').value.trim(),
         puesto: d.querySelector('.puesto').value.trim(),
         email: d.querySelector('.email').value.trim(),
-        firma: d.querySelector('canvas').toDataURL('image/png')
+        tarde: luego(d),
+        firma: luego(d) ? '' : leerFirma(d.querySelector('canvas'))
       })),
-      firma: $('firmaFormador').toDataURL('image/png') };
-    ['centro', 'fecha', 'hora', 'duracion', 'formador', 'puntos', 'material'].forEach(id => datos[id] = valor(id));
+      firma: leerFirma($('firmaFormador')) };
+    ['centro', 'cuando', 'duracion', 'formador', 'puntos', 'material'].forEach(id => datos[id] = valor(id));
+    if (!confirm('¿Seguro que quieres finalizar el informe? Después no se podrá modificar.')) return;
     $('enviar').disabled = true;
     $('estado').textContent = 'Enviando… espera unos segundos.';
     try {
       const r = await (await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(datos) })).json();
       if (!r.ok) throw new Error(r.error);
+      listo = false;
+      try { localStorage.removeItem(BORRADOR); } catch (e) {}
+      $('notaTarde').hidden = !datos.asistentes.some(p => p.tarde);
       form.hidden = true;
       $('hecho').hidden = false;
       scrollTo(0, 0);
     } catch (error) {
-      $('estado').textContent = 'No se ha podido confirmar el envío (' + error.message + '). Revisa el correo y, si no ha llegado, pulsa Enviar otra vez.';
+      $('estado').textContent = navigator.onLine
+        ? 'No se ha podido confirmar el envío (' + error.message + '). Revisa el correo y, si no ha llegado, pulsa Finalizar informe otra vez.'
+        : 'Sin conexión. El borrador queda guardado: pulsa Finalizar informe cuando tengas cobertura.';
       $('enviar').disabled = false;
     }
   };
+  listo = true;
   revisar();
 </script>
 </body>
