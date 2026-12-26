@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ergonomía de oficina. PVD</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
+  main { max-width: 600px; margin: 0 auto; padding: 20px; }
+  .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
+  header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; margin-bottom: 24px; }
+  h1 { font-size: calc(1.5rem + 5pt); text-align: center; margin-bottom: 6px; }
+  h2 { font-size: 1.1rem; margin-top: 28px; border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
+  label { display: block; margin: 16px 0 6px; font-weight: bold; }
+  input, select, canvas { width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
+  input, select { padding: 9px; font: inherit; font-weight: normal; }
+  input[type=checkbox], input[type=radio] { width: auto; margin-right: 8px; }
+  canvas { display: block; touch-action: none; }
+  video { width: 100%; border-radius: 8px; background: #000; }
+  fieldset { border: 1px solid #ccd9ea; border-radius: 6px; margin: 12px 0; padding: 8px 12px; }
+  legend { font-weight: bold; }
+  .check { font-weight: normal; margin: 10px 0; line-height: 1.5; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
+  button.principal { background: #0b4f9c; color: #fff; }
+  button:disabled { background: #ccc; border-color: #ccc; color: #222; }
+  .nota { font-size: .75rem; color: #444; text-align: center; margin: 0; }
+  .rgpd { font-size: .85rem; line-height: 1.5; text-align: justify; background: #eef5fd; border-radius: 6px; padding: 10px 12px; }
+  .ast { color: #c00; }
+  .aviso { color: #a00; font-weight: bold; }
+</style>
+<script src="espera.js"></script>
+</head>
+<body>
+<main>
+  <p><a href="index.html">Volver al inicio</a></p>
+  <img class="logo" src="logo.png" alt="Frimancha Canarias">
+  <header>
+    <h1 id="titulo"></h1>
+    <p class="nota">Aula de prevención. Rellena los datos, mira el vídeo completo, supera el test y firma.</p>
+  </header>
+
+  <form id="datos">
+    <label for="centro">Centro de trabajo <span class="ast">*</span></label>
+    <select id="centro" required>
+      <option value="">Selecciona un centro</option>
+      <option>Frimancha / Montesano La Esperanza</option>
+      <option>Frimancha La Laguna El Ortigal</option>
+      <option>Frimancha Gran Canaria</option>
+      <option>Frimancha / Roper Lanzarote</option>
+    </select>
+    <label for="nombre">Nombre <span class="ast">*</span></label>
+    <input id="nombre" autocomplete="given-name" required>
+    <label for="apellidos">Apellidos <span class="ast">*</span></label>
+    <input id="apellidos" autocomplete="family-name" required>
+    <label for="email">Correo electrónico <span class="ast">*</span></label>
+    <input id="email" type="email" autocomplete="email" required>
+    <p class="rgpd"><b>Aviso de Protección de Datos:</b> los datos facilitados serán tratados por las empresas integrantes del Grupo Valls Companys, conforme al Reglamento (UE) 2016/679 (RGPD) y la Ley Orgánica 3/2018 (LOPDGDD), con la finalidad de gestionar y acreditar la formación e información en prevención de riesgos laborales. No se utilizarán para fines distintos.</p>
+    <label class="check"><input type="checkbox" id="rgpd" required>He leído y acepto el tratamiento de mis datos personales. <span class="ast">*</span></label>
+    <button class="principal">Comenzar formación</button>
+  </form>
+
+  <section id="bloque-video" hidden>
+    <h2>Vídeo</h2>
+    <video id="video" controls playsinline preload="metadata" controlslist="nodownload noplaybackrate" disablepictureinpicture></video>
+    <p id="aviso-video" class="aviso" role="alert"></p>
+    <label class="check"><input type="checkbox" id="visto" disabled>Declaro haber visualizado íntegramente el vídeo.</label>
+    <button type="button" id="ir-test" class="principal" disabled>Realizar test</button>
+  </section>
+
+  <section id="bloque-test" hidden>
+    <h2>Test final</h2>
+    <form id="test"></form>
+    <p id="aviso-test" class="aviso" role="alert"></p>
+    <button type="button" id="corregir" class="principal">Enviar test</button>
+  </section>
+
+  <section id="bloque-firma" hidden>
+    <h2>Firma</h2>
+    <p>Test superado. Firma para finalizar la formación.</p>
+    <canvas id="firma" width="600" height="200"></canvas>
+    <button type="button" id="borrar">Borrar firma</button>
+    <p id="aviso-firma" class="aviso" role="alert"></p>
+    <button type="button" id="enviar" class="principal">Finalizar y enviar</button>
+  </section>
+
+  <p id="final" role="status"></p>
+
+  <footer style="margin-top:56px;padding:20px 0 40px;border-top:2px solid #0b4f9c;text-align:center;font-size:.85rem;line-height:1.6;color:#555">
+    Departamento de Bienestar y Prevención Laboral<br>
+    © 2027 Frimancha Canarias
+  </footer>
+</main>
+
+<script>
+  // ===== PARA OTRO VÍDEO SOLO HAY QUE CAMBIAR ESTO =====
+  const TITULO = 'Ergonomía de oficina. PVD';
+  const VIDEO = 'video-pvd.mp4';
+  // "correcta" es la posición de la respuesta buena: 0 = primera, 1 = segunda, 2 = tercera
+  const PREGUNTAS = [
+    { texto: '¿A qué distancia de los ojos debe estar la pantalla?', correcta: 1,
+      opciones: ['Entre 20 y 30 cm', 'Entre 40 y 75 cm', 'A más de 1 metro'] },
+    { texto: '¿A qué altura debe quedar el borde superior de la pantalla?', correcta: 0,
+      opciones: ['A la altura de los ojos o un poco por debajo', 'Bastante por encima de los ojos', 'A la altura del pecho'] },
+    { texto: '¿Cómo hay que ajustar la altura de la silla?', correcta: 2,
+      opciones: ['Para que las rodillas queden más altas que las caderas', 'Lo más baja posible, con la espalda separada del respaldo',
+        'Para que los codos queden a la altura de la mesa, a unos 90°'] },
+    { texto: '¿Cuánto espacio libre hay que dejar, como mínimo, delante del teclado?', correcta: 1,
+      opciones: ['Ninguno: el teclado va en el borde de la mesa', '10 cm, para apoyar manos y antebrazos', '2 cm'] },
+    { texto: 'Como orientación, ¿qué pausas conviene hacer?', correcta: 2,
+      opciones: ['Una sola pausa larga al final de la jornada', 'Pausas solo cuando aparezcan molestias',
+        'De 10 a 15 minutos por cada hora y media de pantalla'] }
+  ];
+  // =====================================================
+
+  const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbwInD3j-JU_v755SwUoyo6F6kzRrph4c9ILJpxl_piyYOeTkrF00i5fh2E65ntUFbak/exec';
+  const $ = id => document.getElementById(id);
+  const idEnvio = Date.now() + '-' + Math.random().toString(36).slice(2);
+  const video = $('video'), lienzo = $('firma'), ctx = lienzo.getContext('2d');
+  let visto = 0, firmado = false, dibujando = false;
+
+  $('titulo').textContent = TITULO;
+  video.src = VIDEO;
+  $('test').innerHTML = PREGUNTAS.map((p, i) => '<fieldset><legend>' + (i + 1) + '. ' + p.texto + '</legend>' +
+    p.opciones.map((o, j) => '<label class="check"><input type="radio" name="p' + i + '" value="' + j + '">' + o + '</label>').join('') +
+    '</fieldset>').join('');
+
+  // 1. Datos
+  $('datos').onsubmit = e => {
+    e.preventDefault();
+    if (!$('nombre').value.trim() || !$('apellidos').value.trim()) return;
+    $('datos').hidden = true;
+    $('bloque-video').hidden = false;
+    video.play().catch(() => {});
+  };
+
+  // 2. Vídeo: no se puede adelantar ni acelerar
+  video.ontimeupdate = () => {
+    if (!video.seeking && video.currentTime - visto < 1.5) visto = Math.max(visto, video.currentTime);
+  };
+  video.onseeking = () => {
+    if (video.currentTime > visto + 1) {
+      video.currentTime = visto;
+      $('aviso-video').textContent = 'No se puede adelantar: hay que ver el vídeo completo.';
+    }
+  };
+  video.onratechange = () => { if (video.playbackRate !== 1) video.playbackRate = 1; };
+  video.onerror = () => $('aviso-video').textContent = 'No se ha podido cargar el vídeo. Revisa la conexión y recarga la página.';
+  video.onended = () => {
+    if (visto < video.duration - 2) return;
+    $('visto').disabled = false;
+    $('aviso-video').textContent = '';
+  };
+  $('visto').onchange = () => $('ir-test').disabled = !$('visto').checked;
+  $('ir-test').onclick = () => {
+    $('bloque-test').hidden = false;
+    $('bloque-test').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  // 3. Test: hay que acertar todas
+  const respuesta = i => document.querySelector('input[name="p' + i + '"]:checked');
+  $('corregir').onclick = () => {
+    if (PREGUNTAS.some((p, i) => !respuesta(i))) { $('aviso-test').textContent = 'Responde las ' + PREGUNTAS.length + ' preguntas.'; return; }
+    const errores = PREGUNTAS.filter((p, i) => +respuesta(i).value !== p.correcta).length;
+    if (errores) {
+      $('aviso-test').textContent = 'Test no superado: ' + (errores === 1 ? '1 respuesta incorrecta' : errores + ' respuestas incorrectas') + '. Vuelve a intentarlo.';
+      $('test').reset();
+      return;
+    }
+    $('aviso-test').textContent = '';
+    $('test').querySelectorAll('input').forEach(c => c.disabled = true);
+    $('corregir').hidden = true;
+    $('bloque-firma').hidden = false;
+    $('bloque-firma').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  // 4. Firma
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  const punto = e => {
+    const r = lienzo.getBoundingClientRect();
+    return [(e.clientX - r.left) * lienzo.width / r.width, (e.clientY - r.top) * lienzo.height / r.height];
+  };
+  lienzo.onpointerdown = e => { dibujando = true; lienzo.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+  lienzo.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); firmado = true; };
+  lienzo.onpointerup = lienzo.onpointercancel = () => dibujando = false;
+  $('borrar').onclick = () => { ctx.clearRect(0, 0, lienzo.width, lienzo.height); firmado = false; };
+
+  // 5. Envío
+  $('enviar').onclick = async () => {
+    if (!firmado) { $('aviso-firma').textContent = 'Falta la firma.'; return; }
+    $('enviar').disabled = true;
+    $('aviso-firma').textContent = '';
+    $('final').textContent = 'Enviando… espera unos segundos.';
+    try {
+      const r = await (await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify({
+        tipo: 'aula', id: idEnvio, titulo: TITULO, centro: $('centro').value,
+        nombre: $('nombre').value.trim(), apellidos: $('apellidos').value.trim(), email: $('email').value.trim(),
+        test: PREGUNTAS.map(p => [p.texto, p.opciones[p.correcta]]), visto: $('visto').checked, rgpd: $('rgpd').checked,
+        firma: lienzo.toDataURL('image/png') }) })).json();
+      if (!r.ok) throw new Error(r.error);
+      ['bloque-video', 'bloque-test', 'bloque-firma'].forEach(id => $(id).hidden = true);
+      video.pause();
+      $('final').innerHTML = '<h2>¡Gracias!</h2><p>Has completado la formación. Te hemos enviado el justificante por email: revisa también la carpeta de spam.</p>';
+      scrollTo(0, 0);
+    } catch (err) {
+      $('final').textContent = 'No se ha podido enviar (' + err.message + '). Vuelve a pulsar el botón.';
+      $('enviar').disabled = false;
+    }
+  };
+</script>
+</body>
+</html>
