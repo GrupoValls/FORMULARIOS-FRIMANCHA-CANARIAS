@@ -10,7 +10,7 @@
   main { max-width: 600px; margin: 0 auto; padding: 20px; }
   .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
   header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; margin-bottom: 24px; }
-  h1 { font-size: calc(1.5rem + 3pt); text-align: center; margin-bottom: 6px; }
+  h1 { font-size: calc(1.5rem + 5pt); text-align: center; margin-bottom: 6px; }
   h2 { font-size: 1.1rem; margin-top: 28px; border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
   label { display: block; margin: 16px 0 6px; font-weight: bold; }
   input, select, canvas { width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
@@ -67,7 +67,6 @@
       <option>Cambio de puesto</option>
     </select>
 
-    <p><b>Selecciona al menos un EPI (unidades y talla) <span class="ast">*</span></b></p>
     <div id="epis"></div>
     <label for="otros">Otros (opcional)</label>
     <input id="otros" autocomplete="off">
@@ -103,7 +102,7 @@
 
   const opciones = (texto, lista) => '<option value="">' + texto + '</option>' + lista.map(v => '<option>' + v + '</option>').join('');
   document.getElementById('epis').innerHTML = Object.entries(grupos).map(([titulo, items]) =>
-    '<h2>' + titulo + '</h2>' + items.map(([nombre, tallas]) =>
+        '<h2>' + titulo + '</h2>' + (titulo === 'Ropa de trabajo' ? '<p style="font-size:.85rem">Selecciona al menos un EPI (unidades y talla) <span class="ast">*</span></p>' : '') + items.map(([nombre, tallas]) =>
       '<div class="epi"><span>' + nombre + '</span>' +
       (tallas ? '<select autocomplete="off" class="talla" data-epi="' + nombre + '" aria-label="Talla de ' + nombre + '">' + opciones('Talla', tallas) + '</select>' : '') +
       '<select autocomplete="off" class="pedido" aria-label="Unidades de ' + nombre + '">' + opciones('Unidades', ['1','2']) + '</select></div>').join('')).join('');
