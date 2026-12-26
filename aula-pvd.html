@@ -25,7 +25,6 @@
   button.principal { background: #0b4f9c; color: #fff; }
   button:disabled { background: #ccc; border-color: #ccc; color: #222; }
   .nota { font-size: .75rem; color: #444; text-align: center; margin: 0; }
-  .rgpd { font-size: .85rem; line-height: 1.5; text-align: justify; background: #eef5fd; border-radius: 6px; padding: 10px 12px; }
   .ast { color: #c00; }
   .aviso { color: #a00; font-weight: bold; }
 </style>
@@ -55,9 +54,7 @@
     <input id="apellidos" autocomplete="family-name" required>
     <label for="email">Correo electrónico <span class="ast">*</span></label>
     <input id="email" type="email" autocomplete="email" required>
-    <p class="rgpd"><b>Aviso de Protección de Datos:</b> los datos facilitados serán tratados por las empresas integrantes del Grupo Valls Companys, conforme al Reglamento (UE) 2016/679 (RGPD) y la Ley Orgánica 3/2018 (LOPDGDD), con la finalidad de gestionar y acreditar la formación e información en prevención de riesgos laborales. No se utilizarán para fines distintos.</p>
-    <label class="check"><input type="checkbox" id="rgpd" required>He leído y acepto el tratamiento de mis datos personales. <span class="ast">*</span></label>
-    <button class="principal">Comenzar formación</button>
+    <button class="principal" style="margin-top:24px">Comenzar formación</button>
   </form>
 
   <section id="bloque-video" hidden>
@@ -196,7 +193,8 @@
       const r = await (await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify({
         tipo: 'aula', id: idEnvio, titulo: TITULO, centro: $('centro').value,
         nombre: $('nombre').value.trim(), apellidos: $('apellidos').value.trim(), email: $('email').value.trim(),
-        test: PREGUNTAS.map(p => [p.texto, p.opciones[p.correcta]]), visto: $('visto').checked, rgpd: $('rgpd').checked,
+        // El script sigue pidiendo "rgpd", aunque ya no hay casilla en la página
+        test: PREGUNTAS.map(p => [p.texto, p.opciones[p.correcta]]), visto: $('visto').checked, rgpd: true,
         firma: lienzo.toDataURL('image/png') }) })).json();
       if (!r.ok) throw new Error(r.error);
       ['bloque-video', 'bloque-test', 'bloque-firma'].forEach(id => $(id).hidden = true);
