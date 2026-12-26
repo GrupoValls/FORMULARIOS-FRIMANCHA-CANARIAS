@@ -100,6 +100,11 @@
     <button type="submit" id="enviar">Finalizar informe</button>
     <p id="estado" role="status"></p>
   </form>
+
+  <footer style="margin-top:56px;padding:20px 0 40px;border-top:2px solid #0b4f9c;text-align:center;font-size:.85rem;line-height:1.6;color:#555">
+    Departamento de Bienestar y Prevención Laboral<br>
+    © 2027 Frimancha Canarias
+  </footer>
 </main>
 
 <script>
@@ -124,7 +129,7 @@
     const caja = document.createElement('div');
     caja.className = 'acuerdo';
     caja.innerHTML = '<label>Acuerdo o acción<textarea class="que" rows="2"></textarea></label>' +
-      '<label>Responsable<input class="quien"></label><button type="button">Quitar acuerdo</button>';
+      '<button type="button">Quitar acuerdo</button>';
     caja.querySelector('button').onclick = () => { caja.remove(); revisar(); };
     $('acuerdos').appendChild(caja);
   }
@@ -208,12 +213,6 @@
   function pendientes() {
     const faltan = [...form.querySelectorAll('[required]')].filter(c => !c.value.trim());
     if ($('tipo').value === 'Otros' && !$('otroTipo').value.trim()) faltan.push($('otroTipo'));
-    // Acuerdos: opcionales, pero si se empieza uno hay que completarlo
-    form.querySelectorAll('.acuerdo').forEach(a => {
-      const que = a.querySelector('.que'), quien = a.querySelector('.quien');
-      if (que.value.trim() && !quien.value.trim()) faltan.push(quien);
-      if (quien.value.trim() && !que.value.trim()) faltan.push(que);
-    });
     // Al menos un asistente de Frimancha; los externos vacíos no cuentan
     const propios = [...$('frimancha').querySelectorAll('details')];
     if (!propios.length) faltan.push($('masFrimancha'));
@@ -253,7 +252,7 @@
   function guardar() {
     if (!listo) return;
     const b = { id: idEnvio, campos: {},
-      acuerdos: [...form.querySelectorAll('.acuerdo')].map(a => [a.querySelector('.que').value, a.querySelector('.quien').value]) };
+      acuerdos: [...form.querySelectorAll('.acuerdo .que')].map(c => c.value) };
     CAMPOS.forEach(id => b.campos[id] = $(id).value);
     ['frimancha', 'externos'].forEach(grupo => b[grupo] = bloques(grupo).map(d => ({
       nombre: d.querySelector('.nombre').value,
@@ -275,11 +274,10 @@
     if (!b) return false;
     idEnvio = b.id;
     CAMPOS.forEach(id => $(id).value = b.campos[id] || '');
-    b.acuerdos.forEach(([que, quien]) => {
+    b.acuerdos.forEach(texto => {
       nuevoAcuerdo();
-      const a = $('acuerdos').lastElementChild;
-      a.querySelector('.que').value = que;
-      a.querySelector('.quien').value = quien;
+      // Los borradores antiguos guardaban [acuerdo, responsable]
+      $('acuerdos').lastElementChild.querySelector('.que').value = Array.isArray(texto) ? texto[0] : texto;
     });
     ['frimancha', 'externos'].forEach(grupo => b[grupo].forEach(p => {
       nuevoAsistente(grupo, !p.cerrado);
@@ -347,9 +345,7 @@
     const datos = { tipo: 'reunion', id: idEnvio,
       reunion: valor('tipo') === 'Otros' ? valor('otroTipo') : valor('tipo'),
       parte: $('otraParte').textContent.replace(/^Por parte (del |de (la |los )?)/, '').replace(/^./, c => c.toUpperCase()),
-      acuerdos: [...form.querySelectorAll('.acuerdo')].map(a => ({
-        que: a.querySelector('.que').value.trim(), quien: a.querySelector('.quien').value.trim()
-      })).filter(a => a.que),
+      acuerdos: [...form.querySelectorAll('.acuerdo .que')].map(c => c.value.trim()).filter(t => t),
       frimancha: personas('frimancha'), externos: personas('externos') };
     ['centro', 'cuando', 'dirige', 'temas', 'observaciones'].forEach(id => datos[id] = valor(id));
     if (!confirm('¿Seguro que quieres finalizar el informe? Después no se podrá modificar.')) return;
