@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="es">
-<script src="espera.js"></script>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,6 +35,7 @@
   input[type=date], input[type=time], input[type=datetime-local] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 40px; }
   input::-webkit-date-and-time-value { text-align: left; }
 </style>
+<script src="espera.js"></script>
 </head>
 <body>
 <main>
@@ -115,8 +115,6 @@
     </div>
     <label for="puntos">Puntos tratados <span class="ast">*</span></label>
     <textarea id="puntos" rows="5" required></textarea>
-    <label for="material">Material entregado (opcional)</label>
-    <input id="material">
 
     <h2>Asistentes y firmas</h2>
     <p class="legal">Cada persona, con su firma, declara haber asistido a la actividad, haber comprendido su contenido y haber podido plantear sus dudas.</p>
@@ -280,7 +278,7 @@
 
   // Borrador automático en este dispositivo (incluye las firmas)
   const BORRADOR = 'frimancha_charla_borrador';
-  const CAMPOS = ['centro', 'cuando', 'duracion', 'tipo', 'otroTipo', 'empresa', 'nombreEmpresa', 'formador', 'otroTema', 'puntos', 'material'];
+  const CAMPOS = ['centro', 'cuando', 'duracion', 'tipo', 'otroTipo', 'empresa', 'nombreEmpresa', 'formador', 'otroTema', 'puntos'];
   let listo = false;
 
   function guardar() {
@@ -365,7 +363,7 @@
         firma: luego(d) ? '' : leerFirma(d.querySelector('canvas'))
       })),
       firma: leerFirma($('firmaFormador')) };
-    ['centro', 'cuando', 'duracion', 'formador', 'puntos', 'material'].forEach(id => datos[id] = valor(id));
+    ['centro', 'cuando', 'duracion', 'formador', 'puntos'].forEach(id => datos[id] = valor(id));
     if (!confirm('¿Seguro que quieres finalizar el informe? Después no se podrá modificar.')) return;
     $('enviar').disabled = true;
     $('estado').textContent = 'Enviando… espera unos segundos.';
