@@ -10,12 +10,15 @@
   main { max-width: 600px; margin: 0 auto; padding: 20px; }
   .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
   header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; margin-bottom: 40px; }
-  h1 { font-size: 1.5rem; text-align: center; margin-bottom: 6px; }
+  h1 { font-size: calc(1.5rem + 5pt); text-align: center; margin-bottom: 6px; }
   h2 { font-size: 1.1rem; margin-top: 28px; border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
   h3 { font-size: 1rem; color: #0b4f9c; margin: 24px 0 8px; }
   label { display: block; margin: 16px 0 6px; font-weight: bold; }
   input, select, textarea, canvas { width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
-  input, select, textarea { padding: 9px; font: inherit; }
+  input, select, textarea { padding: 9px; font: inherit; font-weight: normal; }
+  input[type=checkbox] { width: auto; margin-right: 8px; }
+  .tarde { font-weight: normal; }
+  #borrador { background: #eef5fd; padding: 10px 12px; border-radius: 6px; font-size: .9rem; }
   canvas { display: block; touch-action: none; }
   details, .acuerdo { border: 1px solid #ccd9ea; border-radius: 6px; padding: 4px 12px 12px; margin-top: 12px; }
   summary { padding: 8px 0; font-weight: bold; cursor: pointer; }
@@ -42,10 +45,13 @@
 
   <div id="hecho" hidden>
     <p><b>Acta enviada correctamente.</b> La copia llega a los correos indicados.</p>
+    <p id="notaTarde" hidden>Quienes faltan han recibido un enlace para firmar.</p>
     <button type="button" onclick="location.reload()">Registrar otra reunión</button>
   </div>
 
   <form id="f" novalidate>
+    <div id="borrador" hidden>Se ha recuperado un borrador sin enviar.
+      <button type="button" id="descartar">Descartar y empezar de cero</button></div>
     <label for="centro">Centro <span class="ast">*</span></label>
     <select id="centro" required>
       <option value="">Selecciona un centro</option>
@@ -54,10 +60,8 @@
       <option>Frimancha Gran Canaria</option>
       <option>Frimancha / Roper Lanzarote</option>
     </select>
-    <label for="fecha">Fecha <span class="ast">*</span></label>
-    <input id="fecha" type="date" required>
-    <label for="hora">Hora <span class="ast">*</span></label>
-    <input id="hora" type="time" required>
+    <label for="cuando">Día y hora de la reunión <span class="ast">*</span></label>
+    <input id="cuando" type="datetime-local" required>
     <label for="tipo">Tipo de reunión <span class="ast">*</span></label>
     <select id="tipo" required>
       <option value="">Selecciona un tipo</option>
@@ -72,8 +76,6 @@
       <label for="otroTipo">Indica el tipo de reunión <span class="ast">*</span></label>
       <input id="otroTipo">
     </div>
-    <label for="lugar">Lugar (opcional)</label>
-    <input id="lugar">
     <label for="dirige">Persona que dirige la reunión <span class="ast">*</span></label>
     <input id="dirige" required>
 
@@ -95,7 +97,7 @@
     <button type="button" id="masExterno">Añadir asistente</button>
 
     <p id="aviso" role="alert"></p>
-    <button type="submit" id="enviar">Enviar</button>
+    <button type="submit" id="enviar">Finalizar informe</button>
     <p id="estado" role="status"></p>
   </form>
 </main>
@@ -103,7 +105,7 @@
 <script>
   // Pega aquí la URL de tu aplicación web de Apps Script (termina en /exec)
   const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbwInD3j-JU_v755SwUoyo6F6kzRrph4c9ILJpxl_piyYOeTkrF00i5fh2E65ntUFbak/exec';
-  const idEnvio = Date.now() + '-' + Math.random().toString(36).slice(2);
+  let idEnvio = Date.now() + '-' + Math.random().toString(36).slice(2);
 
   const $ = id => document.getElementById(id);
   const form = $('f');
@@ -137,9 +139,12 @@
     d.innerHTML = '<summary></summary>' +
       '<label>Nombre y apellidos' + ast + '<input class="nombre"></label>' +
       '<label>' + (externo ? 'Empresa y cargo' : 'Cargo') + ast + '<input class="cargo"></label>' +
-      '<label>Email (opcional)<input class="email" type="email"></label>' +
-      '<label>Firma' + ast + '</label><canvas width="600" height="220"></canvas>' +
-      '<button type="button" class="borrar">Borrar firma</button>' +
+      '<label><span class="etiquetaEmail">Email (opcional)</span><input class="email" type="email"></label>' +
+      '<label class="tarde"><input type="checkbox" class="luego">Firmará más tarde (enlace por email)</label>' +
+      '<div class="zonaFirma"><label>Firma' + ast + '</label><canvas width="600" height="220"></canvas>' +
+      '<button type="button" class="borrar">Borrar firma</button></div>' +
+      '<button type="button" class="fin">Finalizar firma</button>' +
+      '<button type="button" class="corregir" hidden>Corregir</button>' +
       '<button type="button" class="quitar">Quitar asistente</button>';
     const canvas = d.querySelector('canvas'), ctx = canvas.getContext('2d');
     let dibujando = false;
@@ -149,24 +154,53 @@
       const r = canvas.getBoundingClientRect();
       return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
     };
-    canvas.onpointerdown = e => { dibujando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+    canvas.onpointerdown = e => { if (d.dataset.cerrado) return; dibujando = true; canvas.setPointerCapture(e.pointerId); delete canvas.guardada; ctx.beginPath(); ctx.moveTo(...punto(e)); };
     canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); canvas.dataset.firmado = '1'; revisar(); };
-    canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
-    d.querySelector('.borrar').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); delete canvas.dataset.firmado; revisar(); };
+    canvas.onpointerup = canvas.onpointercancel = () => { dibujando = false; guardar(); };
+    const limpiar = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); delete canvas.dataset.firmado; delete canvas.guardada; };
+    d.querySelector('.borrar').onclick = () => { limpiar(); revisar(); };
+    // Cierra el bloque si está completo; si no, marca lo que falta
+    d.querySelector('.fin').onclick = () => {
+      const faltan = faltaEn(d);
+      if (faltan.length) { d.dataset.intentado = '1'; revisar(); return; }
+      cerrar(d, true);
+      revisar();
+    };
+    d.querySelector('.corregir').onclick = () => { limpiar(); cerrar(d, false); d.open = true; revisar(); };
     d.querySelector('.quitar').onclick = () => { d.remove(); revisar(); };
     $(grupo).appendChild(d);
     titulos();
   }
 
   const emailMal = d => !d.querySelector('.email').checkValidity();
-  const completo = d => d.querySelector('.nombre').value.trim() && d.querySelector('.cargo').value.trim() &&
-    d.querySelector('canvas').dataset.firmado && !emailMal(d);
-  const vacio = d => ![...d.querySelectorAll('input')].some(c => c.value.trim()) && !d.querySelector('canvas').dataset.firmado;
+  const luego = d => d.querySelector('.luego').checked;
+  const faltaEn = d => {
+    const faltan = ['.nombre', '.cargo'].map(s => d.querySelector(s)).filter(c => !c.value.trim());
+    const email = d.querySelector('.email'), canvas = d.querySelector('canvas');
+    if (emailMal(d) || (luego(d) && !email.value.trim())) faltan.push(email);
+    if (!luego(d) && !canvas.dataset.firmado) faltan.push(canvas);
+    return faltan;
+  };
+  const completo = d => !faltaEn(d).length;
+  const vacio = d => !d.querySelector('.nombre').value.trim() && !d.querySelector('.cargo').value.trim() &&
+    !d.querySelector('.email').value.trim() && !d.querySelector('canvas').dataset.firmado && !luego(d);
+
+  function cerrar(d, si) {
+    if (si) d.dataset.cerrado = '1'; else delete d.dataset.cerrado;
+    d.querySelectorAll('input, .borrar').forEach(c => c.disabled = si);
+    d.querySelector('.fin').hidden = si;
+    d.querySelector('.corregir').hidden = !si;
+    if (si) d.open = false;
+  }
 
   function titulos() {
     ['frimancha', 'externos'].forEach(grupo => $(grupo).querySelectorAll('details').forEach((d, i) => {
       const nombre = d.querySelector('.nombre').value.trim();
-      d.querySelector('summary').textContent = (completo(d) ? '✓ ' : '') + (nombre || 'Asistente ' + (i + 1));
+      const marca = !d.dataset.cerrado ? '' : luego(d) ? '⏳ ' : '✓ ';
+      d.querySelector('summary').textContent = marca + (nombre || 'Asistente ' + (i + 1)) +
+        (d.dataset.cerrado && luego(d) ? ' (firmará más tarde)' : '');
+      d.querySelector('.zonaFirma').hidden = luego(d);
+      d.querySelector('.etiquetaEmail').innerHTML = luego(d) ? 'Email' + ast : 'Email (opcional)';
     }));
   }
 
@@ -184,12 +218,7 @@
     const propios = [...$('frimancha').querySelectorAll('details')];
     if (!propios.length) faltan.push($('masFrimancha'));
     const externos = [...$('externos').querySelectorAll('details')].filter(d => !vacio(d));
-    propios.concat(externos).forEach(d => {
-      ['.nombre', '.cargo'].forEach(s => { const c = d.querySelector(s); if (!c.value.trim()) faltan.push(c); });
-      if (emailMal(d)) faltan.push(d.querySelector('.email'));
-      const canvas = d.querySelector('canvas');
-      if (!canvas.dataset.firmado) faltan.push(canvas);
-    });
+    propios.concat(externos).forEach(d => faltan.push(...faltaEn(d)));
     return faltan;
   }
 
@@ -199,12 +228,14 @@
     $('otraParte').textContent = 'Por parte ' + (PARTES[$('tipo').value] || 'de otros participantes');
     // En el Comité los delegados son de la casa: solo se pide el cargo
     const etiqueta = $('tipo').value === 'Comité de Seguridad y Salud' ? 'Cargo' : 'Empresa y cargo';
-    $('externos').querySelectorAll('.cargo').forEach(c => c.parentElement.firstChild.textContent = etiqueta);
+    $('externos').querySelectorAll('.cargo').forEach(c => c.parentElement.firstChild.textContent = etiqueta + ' ');
     titulos();
     const faltan = pendientes();
     $('enviar').classList.toggle('listo', !faltan.length);
     form.querySelectorAll('.falta').forEach(c => c.classList.remove('falta'));
     if (intentado) faltan.forEach(c => c.classList.add('falta'));
+    form.querySelectorAll('details[data-intentado]').forEach(d => faltaEn(d).forEach(c => c.classList.add('falta')));
+    guardar();
     $('aviso').textContent = intentado && faltan.length ? 'Faltan datos obligatorios: revisa lo marcado en rojo.' : '';
   }
 
@@ -212,10 +243,63 @@
   $('masFrimancha').onclick = () => { nuevoAsistente('frimancha'); revisar(); };
   $('masExterno').onclick = () => { nuevoAsistente('externos'); revisar(); };
 
-  // Fecha y hora de hoy ya puestas
-  const ahora = new Date(), dos = n => String(n).padStart(2, '0');
-  $('fecha').value = ahora.getFullYear() + '-' + dos(ahora.getMonth() + 1) + '-' + dos(ahora.getDate());
-  $('hora').value = dos(ahora.getHours()) + ':' + dos(ahora.getMinutes());
+  // Borrador automático en este dispositivo (incluye las firmas)
+  const BORRADOR = 'frimancha_reunion_borrador';
+  const CAMPOS = ['centro', 'cuando', 'tipo', 'otroTipo', 'dirige', 'temas', 'observaciones'];
+  let listo = false;
+
+  const bloques = grupo => [...$(grupo).querySelectorAll('details')];
+
+  function guardar() {
+    if (!listo) return;
+    const b = { id: idEnvio, campos: {},
+      acuerdos: [...form.querySelectorAll('.acuerdo')].map(a => [a.querySelector('.que').value, a.querySelector('.quien').value]) };
+    CAMPOS.forEach(id => b.campos[id] = $(id).value);
+    ['frimancha', 'externos'].forEach(grupo => b[grupo] = bloques(grupo).map(d => ({
+      nombre: d.querySelector('.nombre').value,
+      cargo: d.querySelector('.cargo').value,
+      email: d.querySelector('.email').value,
+      luego: luego(d),
+      cerrado: !!d.dataset.cerrado,
+      firma: d.querySelector('canvas').dataset.firmado ? d.querySelector('canvas').guardada || d.querySelector('canvas').toDataURL('image/png') : ''
+    })));
+    const algo = b.campos.temas || b.campos.cuando || [...b.frimancha, ...b.externos].some(p => p.nombre || p.firma);
+    try {
+      if (algo) localStorage.setItem(BORRADOR, JSON.stringify(b)); else localStorage.removeItem(BORRADOR);
+    } catch (e) {}
+  }
+
+  function recuperar() {
+    let b;
+    try { b = JSON.parse(localStorage.getItem(BORRADOR)); } catch (e) {}
+    if (!b) return false;
+    idEnvio = b.id;
+    CAMPOS.forEach(id => $(id).value = b.campos[id] || '');
+    b.acuerdos.forEach(([que, quien]) => {
+      nuevoAcuerdo();
+      const a = $('acuerdos').lastElementChild;
+      a.querySelector('.que').value = que;
+      a.querySelector('.quien').value = quien;
+    });
+    ['frimancha', 'externos'].forEach(grupo => b[grupo].forEach(p => {
+      nuevoAsistente(grupo, !p.cerrado);
+      const d = $(grupo).lastElementChild;
+      d.querySelector('.nombre').value = p.nombre;
+      d.querySelector('.cargo').value = p.cargo;
+      d.querySelector('.email').value = p.email;
+      d.querySelector('.luego').checked = p.luego;
+      if (p.firma) {
+        const canvas = d.querySelector('canvas'), imagen = new Image();
+        canvas.dataset.firmado = '1';
+        imagen.onload = () => canvas.getContext('2d').drawImage(imagen, 0, 0);
+        imagen.src = p.firma;
+        // Se conserva la firma aunque la imagen aún no esté pintada
+        canvas.guardada = p.firma;
+      }
+      if (p.cerrado) cerrar(d, true);
+    }));
+    return true;
+  }
 
   // Recuerda centro y persona que dirige en este dispositivo
   ['centro', 'dirige'].forEach(id => {
@@ -225,9 +309,19 @@
     });
   });
 
-  nuevoAcuerdo();
-  nuevoAsistente('frimancha');
-  nuevoAsistente('externos', false);
+  if (recuperar()) {
+    $('borrador').hidden = false;
+  } else {
+    nuevoAcuerdo();
+    nuevoAsistente('frimancha');
+    nuevoAsistente('externos', false);
+  }
+  $('descartar').onclick = () => {
+    if (!confirm('¿Seguro que quieres borrar el borrador?')) return;
+    listo = false;
+    try { localStorage.removeItem(BORRADOR); } catch (e) {}
+    location.reload();
+  };
 
   form.oninput = form.onchange = revisar;
   form.onsubmit = async e => {
@@ -247,7 +341,8 @@
       nombre: d.querySelector('.nombre').value.trim(),
       cargo: d.querySelector('.cargo').value.trim(),
       email: d.querySelector('.email').value.trim(),
-      firma: d.querySelector('canvas').toDataURL('image/png')
+      tarde: luego(d),
+      firma: luego(d) ? '' : d.querySelector('canvas').toDataURL('image/png')
     }));
     const datos = { tipo: 'reunion', id: idEnvio,
       reunion: valor('tipo') === 'Otros' ? valor('otroTipo') : valor('tipo'),
@@ -256,20 +351,27 @@
         que: a.querySelector('.que').value.trim(), quien: a.querySelector('.quien').value.trim()
       })).filter(a => a.que),
       frimancha: personas('frimancha'), externos: personas('externos') };
-    ['centro', 'fecha', 'hora', 'lugar', 'dirige', 'temas', 'observaciones'].forEach(id => datos[id] = valor(id));
+    ['centro', 'cuando', 'dirige', 'temas', 'observaciones'].forEach(id => datos[id] = valor(id));
+    if (!confirm('¿Seguro que quieres finalizar el informe? Después no se podrá modificar.')) return;
     $('enviar').disabled = true;
     $('estado').textContent = 'Enviando… espera unos segundos.';
     try {
       const r = await (await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(datos) })).json();
       if (!r.ok) throw new Error(r.error);
+      listo = false;
+      try { localStorage.removeItem(BORRADOR); } catch (e) {}
+      $('notaTarde').hidden = ![...datos.frimancha, ...datos.externos].some(p => p.tarde);
       form.hidden = true;
       $('hecho').hidden = false;
       scrollTo(0, 0);
     } catch (error) {
-      $('estado').textContent = 'No se ha podido confirmar el envío (' + error.message + '). Revisa el correo y, si no ha llegado, pulsa Enviar otra vez.';
+      $('estado').textContent = navigator.onLine
+        ? 'No se ha podido confirmar el envío (' + error.message + '). Revisa el correo y, si no ha llegado, pulsa Finalizar informe otra vez.'
+        : 'Sin conexión. El borrador queda guardado: pulsa Finalizar informe cuando tengas cobertura.';
       $('enviar').disabled = false;
     }
   };
+  listo = true;
   revisar();
 </script>
 </body>
