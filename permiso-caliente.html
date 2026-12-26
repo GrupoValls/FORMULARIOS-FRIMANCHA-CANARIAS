@@ -154,11 +154,12 @@
   // cargo fijo: título; firmante adicional: desplegable de cargos
   function anadirFirmante(cargo, obligatorio, pideEmail) {
     const d = document.createElement('details');
-    d.open = true;
+    // Los fijos salen plegados; los que se añaden, abiertos
+    d.open = !cargo;
     const marca = obligatorio ? ast : '';
     d.innerHTML = '<summary></summary>' +
       (cargo ? '' : '<label>Cargo</label><select class="cargo"><option>Personal autorizado</option><option>Personal designado</option><option>Recurso preventivo</option>' +
-        '<option>Responsable de la empresa externa</option><option>Otro</option></select>') +
+        '<option>Responsable del taller externo</option><option>Otro</option></select>') +
       '<label>Nombre y apellidos' + marca + '<input class="nombre"></label>' +
       '<label>Email' + (pideEmail ? ast : ' (para recibir copia)') + '<input class="email" type="email"></label>' +
       '<label>Firma' + marca + '</label><canvas width="600" height="200"></canvas><button type="button" class="borrar">Borrar firma</button>' +
@@ -220,11 +221,15 @@
   function ponerFirmas(ejecuta) {
     $('firmas').innerHTML = '';
     firmantes = [];
-    anadirFirmante('Responsable de mantenimiento', true, !idPermiso);
-    if (ejecuta === 'externo') anadirFirmante('Responsable de la empresa externa', true, false);
+    // En el cierre firma una sola persona
+    if (idPermiso) {
+      anadirFirmante(ejecuta === 'externo' ? 'Responsable del taller externo' : 'Responsable de mantenimiento', true, false);
+      return;
+    }
+    anadirFirmante('Responsable de mantenimiento', true, true);
+    if (ejecuta !== 'propio') anadirFirmante('Responsable del taller externo', true, false);
     anadirFirmante('Recurso preventivo', false, false);
     anadirFirmante('Personal designado', false, false);
-    if (!ejecuta) firmantes.forEach(f => f.d.open = false);
   }
 
   // Un firmante no obligatorio en blanco no cuenta
@@ -273,7 +278,10 @@
     $('otro').classList.toggle('bloqueado', cerradas);
     firmantes.forEach(f => {
       const nombre = f.nombre.value.trim();
-      f.d.querySelector('summary').textContent = (f.d.dataset.cerrado ? '✓ ' : '') + (f.titulo || 'Otro firmante') + (nombre ? ' - ' + nombre : '');
+      const titulo = f.d.querySelector('summary');
+      titulo.textContent = (f.d.dataset.cerrado ? '✓ ' : '') + (f.titulo || 'Otro firmante');
+      if (f.obligatorio) titulo.insertAdjacentHTML('beforeend', ast);
+      if (nombre) titulo.append(' - ' + nombre);
     });
     const faltan = pendientes();
     let aviso = '';
@@ -411,7 +419,8 @@
       $('resumen').hidden = false;
       form.hidden = false;
       $('estado').textContent = '';
-      $('titulo-firmas').textContent = 'Firmas de cierre';
+      $('titulo-firmas').textContent = 'Firma de cierre';
+      $('otro').hidden = true;
       ponerFirmas(permiso.ejecuta);
       firmantes.forEach(f => {
         const previo = permiso.firmas.find(x => x.cargo === f.cargo());
