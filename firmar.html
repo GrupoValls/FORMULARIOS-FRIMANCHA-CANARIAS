@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firma de acta</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
+  main { max-width: 600px; margin: 0 auto; padding: 20px; }
+  .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
+  h1 { font-size: calc(1.5rem + 5pt); text-align: center; border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { border: 1px solid #ccd9ea; padding: 6px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+  td:first-child { width: 40%; background: #eef5fd; font-weight: bold; overflow-wrap: normal; }
+  canvas { display: block; width: 100%; border: 1px solid #aaa; border-radius: 6px; touch-action: none; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
+  #enviar { background: #ccc; border-color: #ccc; color: #222; }
+  #enviar.listo { background: #0b4f9c; border-color: #0b4f9c; color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="logo.png" alt="Frimancha Canarias">
+  <h1>Firma de acta de reunión</h1>
+  <p id="estado" role="status">Cargando el acta…</p>
+
+  <div id="acta" hidden>
+    <table id="datos"></table>
+    <p><b id="quien"></b></p>
+    <label><input type="checkbox" id="leido"> He leído el contenido del acta.</label>
+    <p><b>Firma</b></p>
+    <canvas id="firma" width="600" height="220"></canvas>
+    <button type="button" id="borrar">Borrar firma</button>
+    <button type="button" id="enviar">Firmar y enviar</button>
+  </div>
+</main>
+
+<script>
+  // La misma URL /exec que en el resto de páginas
+  const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbwInD3j-JU_v755SwUoyo6F6kzRrph4c9ILJpxl_piyYOeTkrF00i5fh2E65ntUFbak/exec';
+  const $ = id => document.getElementById(id);
+  const t = new URLSearchParams(location.search).get('t');
+  const canvas = $('firma'), ctx = canvas.getContext('2d');
+  let dibujando = false, firmado = false;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+
+  async function pedir(datos) {
+    const r = await (await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(datos) })).json();
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  }
+
+  const revisar = () => $('enviar').classList.toggle('listo', firmado && $('leido').checked);
+  const punto = e => {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+  };
+  canvas.onpointerdown = e => { dibujando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...punto(e)); };
+  canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); firmado = true; revisar(); };
+  canvas.onpointerup = canvas.onpointercancel = () => dibujando = false;
+  $('borrar').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); firmado = false; revisar(); };
+  $('leido').onchange = revisar;
+
+  $('enviar').onclick = async () => {
+    if (!firmado || !$('leido').checked) {
+      $('estado').textContent = 'Marca que has leído el acta y firma antes de enviar.';
+      return;
+    }
+    if (!confirm('¿Seguro que quieres firmar el acta?')) return;
+    $('enviar').disabled = true;
+    $('estado').textContent = 'Enviando… espera unos segundos.';
+    try {
+      await pedir({ tipo: 'firmar', t: t, firma: canvas.toDataURL('image/png') });
+      $('acta').hidden = true;
+      $('estado').textContent = 'Firma registrada. Gracias.';
+      scrollTo(0, 0);
+    } catch (error) {
+      $('estado').textContent = 'No se ha podido enviar la firma (' + error.message + '). Inténtalo otra vez.';
+      $('enviar').disabled = false;
+    }
+  };
+
+  (async () => {
+    try {
+      if (!t) throw new Error('falta el enlace personal');
+      const r = await pedir({ tipo: 'ver', t: t });
+      if (r.firmado) {
+        $('estado').textContent = 'Ya firmaste este acta el ' + r.firmado + '.';
+        return;
+      }
+      r.datos.forEach(fila => {
+        const tr = $('datos').insertRow();
+        fila.forEach(v => tr.insertCell().textContent = v);
+      });
+      $('quien').textContent = 'Firmas como: ' + r.nombre + ' (' + r.cargo + ')';
+      $('estado').textContent = '';
+      $('acta').hidden = false;
+    } catch (error) {
+      $('estado').textContent = 'No se ha podido abrir el acta (' + error.message + ').';
+    }
+  })();
+</script>
+</body>
+</html>
