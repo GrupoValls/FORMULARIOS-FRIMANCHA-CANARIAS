@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Registro de charla formativa</title>
+<title>Registro de acción formativa</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
@@ -41,14 +41,14 @@
   <p><a href="index.html">Volver al inicio</a></p>
   <img class="logo" src="logo.png" alt="Frimancha Canarias">
   <header>
-    <h1>Registro de charla formativa</h1>
+    <h1>Registro de acción formativa</h1>
     <p class="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de enviar el registro.</p>
   </header>
 
   <div id="hecho" hidden>
-    <p><b>Registro de charla enviado correctamente.</b> La copia llega a los correos indicados.</p>
+    <p><b>Registro de acción formativa enviado correctamente.</b> La copia llega a los correos indicados.</p>
     <p id="notaTarde" hidden>Quienes faltan han recibido un enlace para firmar.</p>
-    <button type="button" onclick="location.reload()">Registrar otra charla</button>
+    <button type="button" onclick="location.reload()">Registrar otra acción formativa</button>
   </div>
 
   <form id="f" novalidate>
@@ -62,7 +62,7 @@
       <option>Frimancha Gran Canaria</option>
       <option>Frimancha / Roper Lanzarote</option>
     </select>
-    <label for="cuando">Día y hora de la charla <span class="ast">*</span></label>
+    <label for="cuando">Día y hora de la acción formativa <span class="ast">*</span></label>
     <input id="cuando" type="datetime-local" required>
     <label for="duracion">Duración (minutos) <span class="ast">*</span></label>
     <input id="duracion" type="number" min="1" inputmode="numeric" required>
@@ -182,7 +182,7 @@
 
   const luego = d => d.querySelector('.luego').checked;
   const faltaEn = d => {
-    const faltan = ['.nombre', '.puesto'].map(s => d.querySelector(s)).filter(c => !c.value.trim());
+    const faltan = ['.nombre', '.dni', '.puesto'].map(s => d.querySelector(s)).filter(c => !c.value.trim());
     const email = d.querySelector('.email'), canvas = d.querySelector('canvas');
     if (!email.checkValidity() || (luego(d) && !email.value.trim())) faltan.push(email);
     if (!luego(d) && !canvas.dataset.firmado) faltan.push(canvas);
@@ -209,7 +209,7 @@
     d.open = abrir;
     d.innerHTML = '<summary></summary>' +
       '<label>Nombre y apellidos' + ast + '<input class="nombre"></label>' +
-      '<label>DNI / NIE (opcional)<input class="dni"></label>' +
+      '<label>DNI / NIE' + ast + '<input class="dni"></label>' +
       '<label>Puesto' + ast + '<input class="puesto"></label>' +
       '<label><span class="etiquetaEmail">Email (opcional)</span><input class="email" type="email"></label>' +
       '<label class="tarde"><input type="checkbox" class="luego">Firmará más tarde (enlace por email)</label>' +
