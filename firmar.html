@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Firma de acta</title>
+<title>Firma a distancia</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
@@ -22,13 +22,13 @@
 <body>
 <main>
   <img class="logo" src="logo.png" alt="Frimancha Canarias">
-  <h1>Firma de acta de reunión</h1>
-  <p id="estado" role="status">Cargando el acta…</p>
+  <h1 id="titulo">Firma a distancia</h1>
+  <p id="estado" role="status">Cargando el documento…</p>
 
   <div id="acta" hidden>
     <table id="datos"></table>
     <p><b id="quien"></b></p>
-    <label><input type="checkbox" id="leido"> He leído el contenido del acta.</label>
+    <label><input type="checkbox" id="leido"> <span id="declaracion">He leído el contenido.</span></label>
     <p><b>Firma</b></p>
     <canvas id="firma" width="600" height="220"></canvas>
     <button type="button" id="borrar">Borrar firma</button>
@@ -70,10 +70,10 @@
 
   $('enviar').onclick = async () => {
     if (!firmado || !$('leido').checked) {
-      $('estado').textContent = 'Marca que has leído el acta y firma antes de enviar.';
+      $('estado').textContent = 'Marca la casilla y firma antes de enviar.';
       return;
     }
-    if (!confirm('¿Seguro que quieres firmar el acta?')) return;
+    if (!confirm('¿Seguro que quieres firmar?')) return;
     $('enviar').disabled = true;
     $('estado').textContent = 'Enviando… espera unos segundos.';
     try {
@@ -91,8 +91,10 @@
     try {
       if (!t) throw new Error('falta el enlace personal');
       const r = await pedir({ tipo: 'ver', t: t });
+      $('titulo').textContent = r.titulo || 'Firma de acta de reunión';
+      $('declaracion').textContent = r.declaracion || 'He leído el contenido del acta.';
       if (r.firmado) {
-        $('estado').textContent = 'Ya firmaste este acta el ' + r.firmado + '.';
+        $('estado').textContent = 'Ya firmaste este documento el ' + r.firmado + '.';
         return;
       }
       r.datos.forEach(fila => {
@@ -103,7 +105,7 @@
       $('estado').textContent = '';
       $('acta').hidden = false;
     } catch (error) {
-      $('estado').textContent = 'No se ha podido abrir el acta (' + error.message + ').';
+      $('estado').textContent = 'No se ha podido abrir el documento (' + error.message + ').';
     }
   })();
 </script>
