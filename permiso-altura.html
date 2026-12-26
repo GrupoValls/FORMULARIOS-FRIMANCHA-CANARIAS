@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permiso de trabajo en altura</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #222; }
+  main { max-width: 600px; margin: 0 auto; padding: 20px; }
+  .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto; }
+  header { border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; margin-bottom: 40px; }
+  h1 { font-size: calc(1.5rem + 5pt); text-align: center; margin-bottom: 6px; }
+  h2 { font-size: 1.1rem; margin-top: 28px; border-bottom: 2px solid #0b4f9c; padding-bottom: 8px; }
+  label { display: block; margin: 16px 0 6px; font-weight: bold; }
+  input, select, textarea, canvas { width: 100%; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
+  input, select, textarea { padding: 9px; font: inherit; font-weight: normal; }
+  canvas { display: block; touch-action: none; }
+  .check { font-weight: normal; margin: 10px 0; }
+  input[type=checkbox] { width: auto; margin-right: 8px; }
+  details { border: 1px solid #ccd9ea; border-radius: 6px; padding: 4px 12px 12px; margin-top: 12px; }
+  summary { padding: 8px 0; font-weight: bold; cursor: pointer; }
+  .explica { background: #eef5fd; border-left: 4px solid #0b4f9c; border-radius: 6px; padding: 4px 14px 12px; margin-top: 28px; line-height: 1.5; font-size: .95rem; }
+  #borrador { background: #eef5fd; padding: 10px 12px; border-radius: 6px; font-size: .9rem; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eee; }
+  .item span { flex: 1; }
+  .item select { width: 120px; flex: none; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font: inherit; border: 1px solid #0b4f9c; border-radius: 6px; background: #fff; color: #0b4f9c; }
+  #enviar { background: #ccc; border-color: #ccc; color: #222; }
+  #enviar.listo { background: #0b4f9c; border-color: #0b4f9c; color: #fff; }
+  .nota { font-size: .75rem; color: #444; text-align: center; margin: 0; }
+  .ast { color: #c00; }
+  .falta { border: 2px solid #c00 !important; border-radius: 6px; background: #fff0f0 !important; }
+  .resumen { background: #eef5fd; padding: 12px; border-radius: 6px; line-height: 1.6; }
+  #aviso { color: #a00; font-weight: bold; }
+  /* En el móvil, fecha y hora con el mismo tamaño que el resto */
+  input[type=date], input[type=time], input[type=datetime-local] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 40px; }
+  input::-webkit-date-and-time-value { text-align: left; }
+</style>
+<script src="espera.js"></script>
+</head>
+<body>
+<main>
+  <p><a href="index.html">Volver al inicio</a></p>
+  <img class="logo" src="logo.png" alt="Frimancha Canarias">
+  <header>
+    <h1>Permiso de trabajo en altura</h1>
+    <p class="nota" id="nota">Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de autorizar el inicio.</p>
+  </header>
+  <p id="estado" role="status"></p>
+
+  <form id="f" novalidate>
+    <div id="borrador" hidden>Se ha recuperado un borrador sin enviar.
+      <button type="button" id="descartar">Descartar y empezar de cero</button></div>
+    <div id="apertura">
+      <label for="centro">Centro de trabajo <span class="ast">*</span></label>
+      <select id="centro" required>
+        <option value="">Selecciona un centro</option>
+        <option>Frimancha / Montesano La Esperanza</option>
+        <option>Frimancha La Laguna El Ortigal</option>
+        <option>Frimancha Gran Canaria</option>
+        <option>Frimancha / Roper Lanzarote</option>
+      </select>
+      <label for="zona">Ubicación / Zona <span class="ast">*</span></label>
+      <input id="zona" required>
+      <label for="inicio">Fecha y hora de inicio <span class="ast">*</span></label>
+      <input id="inicio" type="datetime-local" required>
+      <label for="fin">Fecha y hora de fin prevista <span class="ast">*</span></label>
+      <input id="fin" type="datetime-local" required>
+      <label for="ejecuta">¿Quién realiza el trabajo? <span class="ast">*</span></label>
+      <select id="ejecuta" required>
+        <option value="">Elegir</option>
+        <option value="propio">Personal propio</option>
+        <option value="externo">Empresa externa</option>
+      </select>
+      <div id="bloque-empresa" hidden><label for="empresa">Nombre de la empresa externa <span class="ast">*</span></label><input id="empresa"></div>
+      <h2>Tipo de trabajo <span class="ast">*</span></h2>
+      <div id="tipos"></div>
+      <label class="check"><input type="checkbox" id="hay-otro">Otros</label>
+      <input id="otro-tipo" aria-label="Describe el otro tipo de trabajo" placeholder="Escribe el tipo de trabajo" hidden>
+    </div>
+    <div id="resumen" class="resumen" hidden></div>
+
+    <div id="listas"></div>
+    <div id="bloque-incidencias" hidden><label for="incidencias">Incidencias (obligatorio si marcas "No" durante el trabajo)</label>
+      <textarea id="incidencias" rows="3"></textarea></div>
+
+    <div id="bloque-fin" hidden><label for="fin-real">Fecha y hora de fin del trabajo <span class="ast">*</span></label>
+      <input id="fin-real" type="datetime-local"></div>
+
+    <div id="bloque-explica" class="explica">
+      <p><b>Este permiso se firma en dos partes</b></p>
+      <p>1. Ahora se rellena y se firma la <b>apertura</b>.</p>
+      <p>2. Al terminar el trabajo hay que firmar el <b>cierre</b> desde el enlace que llegará por email. <b>Revisa también la carpeta de spam o correo no deseado.</b></p>
+      <p>El permiso queda abierto hasta que se firme el cierre.</p>
+      <label class="check"><input type="checkbox" id="acepto"> He leído y acepto <span class="ast">*</span></label>
+    </div>
+
+    <h2 id="titulo-firmas">Firmas</h2>
+    <div id="firmas"></div>
+    <button type="button" id="otro">Añadir otro firmante</button>
+
+    <p id="aviso" role="alert"></p>
+    <button type="submit" id="enviar">Finalizar y autorizar inicio</button>
+  </form>
+
+  <footer style="margin-top:56px;padding:20px 0 40px;border-top:2px solid #0b4f9c;text-align:center;font-size:.85rem;line-height:1.6;color:#555">
+    Departamento de Bienestar y Prevención Laboral<br>
+    © 2027 Frimancha Canarias
+  </footer>
+</main>
+
+<script>
+  // Pega aquí la URL de tu aplicación web de Apps Script (termina en /exec)
+  const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbwInD3j-JU_v755SwUoyo6F6kzRrph4c9ILJpxl_piyYOeTkrF00i5fh2E65ntUFbak/exec';
+
+  const tipos = ['Armado / desarme de andamios', 'Escalera (extensión, tijera, fija)', 'Plataforma elevadora (PEMP)',
+    'Canasta / grúa', 'Trabajo en suspensión o cuerda', 'Instalación y mantenimiento en cubiertas o tejados',
+    'Montaje de estructuras metálicas', 'Limpieza o mantenimiento en fachadas'];
+  const listas = {
+    antes: ['Antes de iniciar', [
+      'Tareas definidas y evaluadas', 'Formación certificada del personal', 'Permiso de trabajo emitido',
+      'EPIs revisados: arnés, casco, doble cola, líneas de vida', 'Sistemas de anclaje establecidos, verificados y certificados',
+      'Escaleras y plataformas instaladas correctamente', 'Señalización y delimitación del área',
+      'Condiciones meteorológicas evaluadas', 'Plan de rescate definido y accesible', 'Medios disponibles según plan de rescate']],
+    durante: ['Durante el trabajo', [
+      'Las protecciones colectivas permanecen correctamente instaladas', 'Los EPIs se utilizan correctamente',
+      'Los puntos de anclaje y sistemas anticaídas mantienen sus condiciones de seguridad',
+      'La zona de trabajo permanece delimitada y señalizada', 'Las condiciones ambientales permiten trabajar con seguridad',
+      'Solo permanece en la zona el personal autorizado', 'Incidencias anotadas y reportadas']],
+    final: ['Al finalizar', [
+      'Equipos devueltos y revisados: sin daños, almacenados adecuadamente', 'Superficie de trabajo despejada',
+      'Permiso completado y firmado', 'Incidencias anotadas y reportadas']]
+  };
+  const $ = id => document.getElementById(id);
+  const form = $('f');
+  const ast = ' <span class="ast">*</span>';
+  const idPermiso = new URLSearchParams(location.search).get('id');
+  const fases = idPermiso ? ['durante', 'final'] : ['antes'];
+  const BORRADOR = 'frimancha_altura_borrador' + (idPermiso ? '_' + idPermiso : '');
+  const CAMPOS = ['centro', 'zona', 'inicio', 'fin', 'ejecuta', 'empresa', 'otro-tipo', 'incidencias', 'fin-real'];
+  let idEnvio = Date.now() + '-' + Math.random().toString(36).slice(2);
+  let firmantes = [], intentado = false, listo = false, permiso = null;
+
+  $('tipos').innerHTML = tipos.map(t => '<label class="check"><input type="checkbox" class="tipo" value="' + t + '">' + t + '</label>').join('');
+  $('listas').innerHTML = fases.map(clave => '<h2>' + listas[clave][0] + '</h2>' + listas[clave][1].map((texto, i) =>
+    '<div class="item"><span>' + texto + ' <span class="ast">*</span></span><select id="' + clave + i + '" class="' + clave + '" aria-label="' + texto + '">' +
+    '<option value="">Elegir</option><option>Sí</option><option>No</option><option>NP</option></select></div>').join('')).join('');
+
+  const leerFirma = canvas => canvas.dataset.firmado ? canvas.guardada || canvas.toDataURL('image/png') : '';
+
+  // cargo fijo: título; firmante adicional: desplegable de cargos
+  function anadirFirmante(cargo, obligatorio, pideEmail) {
+    const d = document.createElement('details');
+    d.open = true;
+    const marca = obligatorio ? ast : '';
+    d.innerHTML = '<summary></summary>' +
+      (cargo ? '' : '<label>Cargo</label><select class="cargo"><option>Personal autorizado</option><option>Recurso preventivo</option>' +
+        '<option>Responsable de la empresa externa</option><option>Otro</option></select>') +
+      '<label>Nombre y apellidos' + marca + '<input class="nombre"></label>' +
+      '<label>Email' + (pideEmail ? ast : ' (para recibir copia)') + '<input class="email" type="email"></label>' +
+      '<label>Firma' + marca + '</label><canvas width="600" height="200"></canvas><button type="button" class="borrar">Borrar firma</button>' +
+      '<button type="button" class="fin">Finalizar firma</button><button type="button" class="corregir" hidden>Corregir</button>' +
+      (cargo ? '' : '<button type="button" class="quitar">Quitar firmante</button>');
+    $('firmas').appendChild(d);
+    const canvas = d.querySelector('canvas'), ctx = canvas.getContext('2d');
+    const f = { d, canvas, obligatorio, pideEmail, cargo: () => cargo || d.querySelector('.cargo').value,
+      nombre: d.querySelector('.nombre'), email: d.querySelector('.email') };
+    let dibujando = false;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    const punto = e => {
+      const r = canvas.getBoundingClientRect();
+      return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+    };
+    canvas.onpointerdown = e => {
+      if (d.dataset.cerrado) return;
+      dibujando = true; canvas.setPointerCapture(e.pointerId); delete canvas.guardada;
+      ctx.beginPath(); ctx.moveTo(...punto(e));
+    };
+    canvas.onpointermove = e => { if (!dibujando) return; ctx.lineTo(...punto(e)); ctx.stroke(); canvas.dataset.firmado = '1'; revisar(); };
+    canvas.onpointerup = canvas.onpointercancel = () => { dibujando = false; guardar(); };
+    f.limpiar = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); delete canvas.dataset.firmado; delete canvas.guardada; };
+    f.poner = firma => {
+      if (!firma) return;
+      const imagen = new Image();
+      canvas.dataset.firmado = '1';
+      canvas.guardada = firma;
+      imagen.onload = () => ctx.drawImage(imagen, 0, 0);
+      imagen.src = firma;
+    };
+    d.querySelector('.borrar').onclick = () => { f.limpiar(); revisar(); };
+    d.querySelector('.fin').onclick = () => {
+      if (!f.nombre.value.trim() || !f.canvas.dataset.firmado || faltaEn(f).length) { d.dataset.intentado = '1'; revisar(); return; }
+      cerrar(f, true);
+      revisar();
+    };
+    d.querySelector('.corregir').onclick = () => { f.limpiar(); cerrar(f, false); d.open = true; revisar(); };
+    const quitar = d.querySelector('.quitar');
+    if (quitar) quitar.onclick = () => { d.remove(); firmantes = firmantes.filter(x => x !== f); revisar(); };
+    f.fijo = !!cargo;
+    f.titulo = cargo;
+    firmantes.push(f);
+    return f;
+  }
+
+  function cerrar(f, si) {
+    if (si) f.d.dataset.cerrado = '1'; else delete f.d.dataset.cerrado;
+    f.d.querySelectorAll('input, select, .borrar').forEach(c => c.disabled = si);
+    f.d.querySelector('.fin').hidden = si;
+    f.d.querySelector('.corregir').hidden = !si;
+    if (si) f.d.open = false;
+  }
+
+  // Firmas fijas: cambian según quién realiza el trabajo
+  function ponerFirmas(ejecuta) {
+    $('firmas').innerHTML = '';
+    firmantes = [];
+    anadirFirmante('Responsable del permiso', true, !idPermiso);
+    anadirFirmante('Recurso preventivo', false, false);
+    anadirFirmante('Personal autorizado', true, false);
+    if (ejecuta === 'externo') anadirFirmante('Responsable de la empresa externa', true, false);
+  }
+
+  // Un firmante no obligatorio en blanco no cuenta
+  const usado = f => f.obligatorio || f.nombre.value.trim() || f.email.value.trim() || f.canvas.dataset.firmado;
+  function faltaEn(f) {
+    const faltan = [];
+    if (!f.nombre.value.trim()) faltan.push(f.nombre);
+    if (!f.email.checkValidity() || (f.pideEmail && !f.email.value.trim())) faltan.push(f.email);
+    if (!f.canvas.dataset.firmado) faltan.push(f.canvas);
+    return faltan;
+  }
+
+  const marcados = () => [...[...form.querySelectorAll('.tipo:checked')].map(c => c.value),
+    ...($('hay-otro').checked && $('otro-tipo').value.trim() ? ['Otros: ' + $('otro-tipo').value.trim()] : [])];
+  const respuestas = clave => [...form.querySelectorAll('.' + clave)].map(c => c.value);
+  const finMal = () => idPermiso ? permiso && $('fin-real').value && $('fin-real').value <= permiso.inicio
+    : $('inicio').value && $('fin').value && $('fin').value <= $('inicio').value;
+
+  // Devuelve los campos que faltan o están mal
+  function pendientes() {
+    const faltan = [], vacio = id => !$(id).value.trim();
+    if (!idPermiso) {
+      ['centro', 'zona', 'inicio', 'fin', 'ejecuta'].filter(vacio).forEach(id => faltan.push($(id)));
+      if ($('ejecuta').value === 'externo' && vacio('empresa')) faltan.push($('empresa'));
+      if ($('hay-otro').checked && vacio('otro-tipo')) faltan.push($('otro-tipo'));
+      else if (!marcados().length) faltan.push($('tipos'));
+      if (finMal()) faltan.push($('fin'));
+    } else if (vacio('fin-real') || finMal()) faltan.push($('fin-real'));
+    form.querySelectorAll('.antes, .durante, .final').forEach(c => {
+      if (!c.value || (c.value === 'No' && !c.classList.contains('durante'))) faltan.push(c);
+    });
+    if (respuestas('durante').includes('No') && vacio('incidencias')) faltan.push($('incidencias'));
+    if (!idPermiso && !$('acepto').checked) faltan.push($('acepto').parentElement);
+    firmantes.filter(usado).forEach(f => faltan.push(...faltaEn(f)));
+    return faltan;
+  }
+
+  function revisar() {
+    $('bloque-empresa').hidden = $('ejecuta').value !== 'externo';
+    $('otro-tipo').hidden = !$('hay-otro').checked;
+    firmantes.forEach(f => {
+      const nombre = f.nombre.value.trim();
+      f.d.querySelector('summary').textContent = (f.d.dataset.cerrado ? '✓ ' : '') + (f.titulo || 'Otro firmante') + (nombre ? ' - ' + nombre : '');
+    });
+    const faltan = pendientes();
+    let aviso = '';
+    if (respuestas('antes').includes('No')) aviso = 'No se puede iniciar el trabajo: hay una condición previa sin cumplir.';
+    else if (respuestas('final').includes('No')) aviso = 'No se puede cerrar el permiso: hay una comprobación final sin cumplir.';
+    else if (finMal()) aviso = 'La hora de fin debe ser posterior a la de inicio.';
+    else if (intentado && faltan.length) aviso = 'Faltan datos obligatorios: revisa lo marcado en rojo.';
+    $('aviso').textContent = aviso;
+    $('enviar').classList.toggle('listo', !faltan.length);
+    // El rojo aparece al pulsar el botón y se quita al completar cada dato
+    form.querySelectorAll('.falta').forEach(c => c.classList.remove('falta'));
+    if (intentado) faltan.forEach(c => c.classList.add('falta'));
+    firmantes.filter(f => f.d.dataset.intentado).forEach(f => faltaEn(f).forEach(c => c.classList.add('falta')));
+    guardar();
+  }
+
+  // Borrador automático en este dispositivo (incluye las firmas)
+  function guardar() {
+    if (!listo) return;
+    const b = { id: idEnvio, campos: {}, tipos: [...form.querySelectorAll('.tipo:checked')].map(c => c.value),
+      otro: $('hay-otro').checked, acepto: $('acepto').checked,
+      listas: [...form.querySelectorAll('.antes, .durante, .final')].map(c => c.value),
+      firmas: firmantes.map(f => ({ fijo: f.fijo, cargo: f.cargo(), nombre: f.nombre.value, email: f.email.value,
+        cerrado: !!f.d.dataset.cerrado, firma: leerFirma(f.canvas) })) };
+    CAMPOS.forEach(id => b.campos[id] = $(id).value);
+    const algo = b.campos.zona || b.campos.inicio || b.campos['fin-real'] || b.listas.some(v => v) || b.firmas.some(f => f.firma);
+    try {
+      if (algo) localStorage.setItem(BORRADOR, JSON.stringify(b)); else localStorage.removeItem(BORRADOR);
+    } catch (e) {}
+  }
+
+  function recuperar() {
+    let b;
+    try { b = JSON.parse(localStorage.getItem(BORRADOR)); } catch (e) {}
+    if (!b) return;
+    idEnvio = b.id;
+    CAMPOS.forEach(id => $(id).value = b.campos[id] || '');
+    form.querySelectorAll('.tipo').forEach(c => c.checked = b.tipos.includes(c.value));
+    $('hay-otro').checked = b.otro;
+    $('acepto').checked = b.acepto;
+    form.querySelectorAll('.antes, .durante, .final').forEach((c, i) => c.value = b.listas[i] || '');
+    if (!idPermiso) ponerFirmas(b.campos.ejecuta);
+    let fijo = 0;
+    b.firmas.forEach(g => {
+      const f = g.fijo ? firmantes[fijo++] : anadirFirmante(null, false, false);
+      if (!f) return;
+      if (!g.fijo) f.d.querySelector('.cargo').value = g.cargo;
+      f.nombre.value = g.nombre;
+      f.email.value = g.email;
+      f.poner(g.firma);
+      if (g.cerrado) cerrar(f, true);
+    });
+    $('borrador').hidden = false;
+  }
+
+  async function llamar(datos) {
+    const r = await (await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(datos) })).json();
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  }
+
+  form.oninput = revisar;
+  form.onchange = e => {
+    if (e.target.id === 'ejecuta') ponerFirmas(e.target.value);
+    revisar();
+  };
+  $('otro').onclick = () => { anadirFirmante(null, false, false); revisar(); };
+  $('descartar').onclick = () => {
+    if (!confirm('¿Seguro que quieres borrar el borrador?')) return;
+    listo = false;
+    try { localStorage.removeItem(BORRADOR); } catch (e) {}
+    location.reload();
+  };
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const faltan = pendientes();
+    if (faltan.length) {
+      intentado = true;
+      faltan.forEach(c => { const d = c.closest('details'); if (d) d.open = true; });
+      revisar();
+      faltan.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+      faltan[0].scrollIntoView({ block: 'center' });
+      return;
+    }
+    const pares = clave => respuestas(clave).map((v, i) => [listas[clave][1][i], v]);
+    const datos = {
+      tipo: idPermiso ? 'permiso_cerrar' : 'permiso_abrir', clase: 'altura', id: idEnvio,
+      firmas: firmantes.filter(usado).map(f => ({ cargo: f.cargo(), nombre: f.nombre.value.trim(),
+        email: f.email.value.trim(), firma: leerFirma(f.canvas) }))
+    };
+    if (idPermiso) Object.assign(datos, { permiso: idPermiso, finReal: $('fin-real').value, durante: pares('durante'),
+      final: pares('final'), incidencias: $('incidencias').value.trim() });
+    else {
+      ['centro', 'zona', 'inicio', 'fin', 'ejecuta', 'empresa'].forEach(id => datos[id] = $(id).value.trim());
+      Object.assign(datos, { tipos: marcados(), antes: pares('antes') });
+    }
+    if (!confirm(idPermiso ? '¿Seguro que quieres cerrar el permiso? Después no se podrá modificar.'
+      : '¿Seguro que quieres autorizar el inicio? Después no se podrá modificar.')) return;
+    $('enviar').disabled = true;
+    $('estado').textContent = 'Enviando… espera unos segundos.';
+    scrollTo(0, 0);
+    try {
+      await llamar(datos);
+      listo = false;
+      try { localStorage.removeItem(BORRADOR); } catch (e) {}
+      form.hidden = true;
+      $('estado').textContent = idPermiso ? 'Permiso CERRADO. Se ha enviado el PDF completo.'
+        : 'Permiso ABIERTO. El enlace para cerrarlo se ha enviado por email: revisa también la carpeta de spam.';
+    } catch (err) {
+      $('estado').textContent = navigator.onLine
+        ? 'No se ha podido confirmar el envío (' + err.message + '). Revisa el correo y, si no ha llegado, vuelve a pulsar el botón.'
+        : 'Sin conexión. El borrador queda guardado: vuelve a pulsar el botón cuando tengas cobertura.';
+      $('enviar').disabled = false;
+    }
+  };
+
+  async function cargarCierre() {
+    $('apertura').hidden = true;
+    $('bloque-explica').hidden = true;
+    form.hidden = true;
+    $('bloque-incidencias').hidden = false;
+    $('bloque-fin').hidden = false;
+    $('enviar').textContent = 'Finalizar y cerrar permiso';
+    $('nota').innerHTML = 'Cumplimenta todos los datos obligatorios, marcados con <span class="ast">*</span>, antes de cerrar el permiso.';
+    $('estado').textContent = 'Cargando permiso…';
+    try {
+      permiso = (await llamar({ tipo: 'permiso_ver', permiso: idPermiso })).permiso;
+      if (permiso.estado !== 'ABIERTO') { $('estado').textContent = 'Este permiso ya está cerrado.'; return; }
+      permiso.resumen.forEach(([t, v]) => {
+        const fila = document.createElement('div'), titulo = document.createElement('b');
+        titulo.textContent = t + ': ';
+        fila.append(titulo, v);
+        $('resumen').appendChild(fila);
+      });
+      $('resumen').hidden = false;
+      form.hidden = false;
+      $('estado').textContent = '';
+      $('titulo-firmas').textContent = 'Firmas de cierre';
+      ponerFirmas(permiso.ejecuta);
+      firmantes.forEach(f => {
+        const previo = permiso.firmas.find(x => x.cargo === f.cargo());
+        if (previo) { f.nombre.value = previo.nombre; f.email.value = previo.email; }
+      });
+      recuperar();
+      listo = true;
+      revisar();
+    } catch (err) {
+      $('estado').textContent = 'No se ha podido cargar el permiso: ' + err.message;
+    }
+  }
+
+  if (idPermiso) cargarCierre();
+  else {
+    ponerFirmas();
+    recuperar();
+    listo = true;
+    revisar();
+  }
+</script>
+</body>
+</html>
