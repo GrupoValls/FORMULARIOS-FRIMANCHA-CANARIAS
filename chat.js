@@ -17,8 +17,8 @@
     '.chat-mio{margin-left:auto;background:#0b4f9c;border-color:#0b4f9c;color:#fff}' +
     '.chat-fuente{display:block;margin-top:6px;font-size:.75rem;color:#667}' +
     '.chat-opcion{display:block;width:100%;margin-top:6px;padding:8px;border:1px solid #0b4f9c;border-radius:8px;background:#fff;color:#0b4f9c;font:inherit;cursor:pointer}' +
-    '#chat-form{display:flex;gap:8px;padding:10px;border-top:1px solid #dce5f1}' +
-    '#chat-texto{flex:1;min-width:0;padding:10px 12px;border:1px solid #bbb;border-radius:20px;font:16px Arial,sans-serif}' +
+    '#chat-form{display:flex;align-items:center;margin:0;gap:8px;padding:10px;border-top:1px solid #dce5f1}' +
+    '#chat-texto{flex:1;margin:0;width:auto;min-width:0;padding:10px 12px;border:1px solid #bbb;border-radius:20px;font:16px Arial,sans-serif}' +
     '#chat-enviar{flex:none;margin:0;padding:0;border:0;border-radius:50%;width:42px;height:42px;background:#0b4f9c;color:#fff;font-size:18px;cursor:pointer}' +
     '#chat-enviar:disabled{background:#aaa}' +
     '#chat-caja footer{padding:0 12px 8px;font-size:.7rem;color:#777;text-align:center}';
@@ -117,8 +117,27 @@
     $('chat-boton').hidden = si;
     if (si) {
       if (!$('chat-lista').children.length) mensaje('Hola. Puedo ayudarte a buscar en la normativa y los documentos de prevención. ¿Qué quieres saber?');
-      $('chat-texto').focus();
+      // En el móvil no se enfoca: así el teclado no tapa el chat al abrirlo
+      if (!tactil) $('chat-texto').focus();
+      ajustar();
     }
+  }
+
+  // En el móvil, el chat ocupa solo el hueco que deja libre el teclado
+  const tactil = window.matchMedia('(pointer: coarse)').matches;
+  const vista = window.visualViewport;
+  function ajustar() {
+    if (!tactil || !vista || $('chat-caja').hidden) return;
+    const caja = $('chat-caja').style;
+    caja.top = (vista.offsetTop + 8) + 'px';
+    caja.bottom = 'auto';
+    caja.height = (vista.height - 16) + 'px';
+    caja.maxHeight = 'none';
+    $('chat-lista').scrollTop = $('chat-lista').scrollHeight;
+  }
+  if (vista) {
+    vista.addEventListener('resize', ajustar);
+    vista.addEventListener('scroll', ajustar);
   }
 
   $('chat-boton').onclick = () => abrir(true);
