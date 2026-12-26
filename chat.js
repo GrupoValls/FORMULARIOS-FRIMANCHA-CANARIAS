@@ -6,7 +6,10 @@
   const estilo = document.createElement('style');
   estilo.textContent =
     '#chat-boton,#chat-caja{position:fixed;right:16px;z-index:9000;font-family:Arial,sans-serif}' +
-    '#chat-boton{bottom:16px;width:60px;height:60px;border:0;border-radius:50%;background:#0b4f9c;color:#fff;font-size:28px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)}' +
+    '#chat-boton{bottom:16px;width:62px;height:62px;padding:0;border:0;border-radius:50%;background:#0b4f9c url(logo-chat.png) center/cover;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.3)}' +
+    '#chat-globo{position:fixed;right:16px;bottom:86px;z-index:9000;padding:5px 10px;border:2px solid #0b4f9c;border-radius:14px;background:#fff;color:#0b4f9c;font:bold 12px Arial,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}' +
+    '#chat-globo::after{content:"";position:absolute;right:10px;top:100%;border:7px solid transparent;border-top-color:#0b4f9c;border-bottom:0;border-right:0}' +
+    '#chat-globo[hidden]{display:none}' +
     '#chat-caja{bottom:16px;display:flex;flex-direction:column;width:370px;max-width:calc(100vw - 32px);height:560px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.28)}' +
     '#chat-caja[hidden],#chat-boton[hidden]{display:none}' +
     '#chat-caja header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:#0b4f9c;color:#fff}' +
@@ -25,7 +28,8 @@
   document.head.appendChild(estilo);
 
   document.body.insertAdjacentHTML('beforeend',
-    '<button type="button" id="chat-boton" aria-label="Abrir el asistente de prevención">💬</button>' +
+    '<button type="button" id="chat-boton" aria-label="Abrir el asistente de prevención"></button>' +
+    '<button type="button" id="chat-globo">¿Te ayudamos?</button>' +
     '<section id="chat-caja" role="dialog" aria-label="Asistente de prevención" hidden>' +
     '<header><div><b>Asistente de prevención</b><small id="chat-centro">Pregunta lo que necesites</small></div>' +
     '<button type="button" id="chat-cerrar" aria-label="Cerrar">✕</button></header>' +
@@ -115,6 +119,7 @@
   function abrir(si) {
     $('chat-caja').hidden = !si;
     $('chat-boton').hidden = si;
+    if (si) $('chat-globo').hidden = true;
     if (si) {
       if (!$('chat-lista').children.length) mensaje('Hola. Puedo ayudarte a buscar en la normativa y los documentos de prevención. ¿Qué quieres saber?');
       $('chat-texto').focus();
@@ -122,6 +127,8 @@
   }
 
   $('chat-boton').onclick = () => abrir(true);
+  $('chat-globo').onclick = () => abrir(true);
+  setTimeout(() => { $('chat-globo').hidden = true; }, 8000); // el bocadillo se quita solo
   $('chat-cerrar').onclick = () => abrir(false);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') abrir(false); });
   $('chat-form').onsubmit = e => {
