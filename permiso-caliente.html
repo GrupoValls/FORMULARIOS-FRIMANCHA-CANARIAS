@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="es">
-<script src="espera.js"></script>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,6 +30,8 @@
   #enviar.listo { background: #0b4f9c; border-color: #0b4f9c; color: #fff; }
   .nota { font-size: .75rem; color: #444; text-align: center; margin: 0; }
   .ast { color: #c00; }
+  .bloqueado { opacity: .5; }
+  #leyenda-firmas { background: #fff6e0; border: 1px solid #e0b252; border-radius: 6px; padding: 10px 12px; font-weight: bold; }
   .falta { border: 2px solid #c00 !important; border-radius: 6px; background: #fff0f0 !important; }
   .resumen { background: #eef5fd; padding: 12px; border-radius: 6px; line-height: 1.6; }
   #aviso { color: #a00; font-weight: bold; }
@@ -38,6 +39,7 @@
   input[type=date], input[type=time], input[type=datetime-local] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 40px; }
   input::-webkit-date-and-time-value { text-align: left; }
 </style>
+<script src="espera.js"></script>
 </head>
 <body>
 <main>
@@ -70,7 +72,7 @@
       <label for="ejecuta">¿Quién realiza el trabajo? <span class="ast">*</span></label>
       <select id="ejecuta" required>
         <option value="">Elegir</option>
-        <option value="propio">Personal propio</option>
+        <option value="propio">Personal de mantenimiento</option>
         <option value="externo">Taller externo</option>
       </select>
       <div id="bloque-empresa" hidden><label for="empresa">Nombre del taller externo <span class="ast">*</span></label><input id="empresa"></div>
@@ -97,6 +99,7 @@
     </div>
 
     <h2 id="titulo-firmas">Firmas</h2>
+    <p id="leyenda-firmas" hidden>Seleccione al principio «¿Quién realiza el trabajo?»</p>
     <div id="firmas"></div>
     <button type="button" id="otro">Añadir otro firmante</button>
 
@@ -154,8 +157,8 @@
     d.open = true;
     const marca = obligatorio ? ast : '';
     d.innerHTML = '<summary></summary>' +
-      (cargo ? '' : '<label>Cargo</label><select class="cargo"><option>Personal autorizado</option><option>Recurso preventivo</option>' +
-        '<option>Responsable del taller externo</option><option>Otro</option></select>') +
+      (cargo ? '' : '<label>Cargo</label><select class="cargo"><option>Personal autorizado</option><option>Personal designado</option><option>Recurso preventivo</option>' +
+        '<option>Responsable de la empresa externa</option><option>Otro</option></select>') +
       '<label>Nombre y apellidos' + marca + '<input class="nombre"></label>' +
       '<label>Email' + (pideEmail ? ast : ' (para recibir copia)') + '<input class="email" type="email"></label>' +
       '<label>Firma' + marca + '</label><canvas width="600" height="200"></canvas><button type="button" class="borrar">Borrar firma</button>' +
@@ -211,13 +214,17 @@
     if (si) f.d.open = false;
   }
 
-  // Firmas fijas: cambian según quién realiza el trabajo
+  // Firmas fijas: cambian según quién realiza el trabajo.
+  // Hasta elegirlo, se ven pero están bloqueadas.
+  const bloqueadas = () => !idPermiso && !$('ejecuta').value;
   function ponerFirmas(ejecuta) {
     $('firmas').innerHTML = '';
     firmantes = [];
     anadirFirmante('Responsable de mantenimiento', true, !idPermiso);
-    if (ejecuta === 'externo') anadirFirmante('Responsable del taller externo', true, false);
-    else anadirFirmante('Recurso preventivo', false, false);
+    if (ejecuta === 'externo') anadirFirmante('Responsable de la empresa externa', true, false);
+    anadirFirmante('Recurso preventivo', false, false);
+    anadirFirmante('Personal designado', false, false);
+    if (!ejecuta) firmantes.forEach(f => f.d.open = false);
   }
 
   // Un firmante no obligatorio en blanco no cuenta
@@ -251,13 +258,19 @@
     });
     if (respuestas('durante').includes('No') && vacio('incidencias')) faltan.push($('incidencias'));
     if (!idPermiso && !$('acepto').checked) faltan.push($('acepto').parentElement);
-    firmantes.filter(usado).forEach(f => faltan.push(...faltaEn(f)));
+    if (!bloqueadas()) firmantes.filter(usado).forEach(f => faltan.push(...faltaEn(f)));
     return faltan;
   }
 
   function revisar() {
     $('bloque-empresa').hidden = $('ejecuta').value !== 'externo';
     $('otro-tipo').hidden = !$('hay-otro').checked;
+    const cerradas = bloqueadas();
+    $('leyenda-firmas').hidden = !cerradas;
+    $('firmas').inert = cerradas;
+    $('firmas').classList.toggle('bloqueado', cerradas);
+    $('otro').disabled = cerradas;
+    $('otro').classList.toggle('bloqueado', cerradas);
     firmantes.forEach(f => {
       const nombre = f.nombre.value.trim();
       f.d.querySelector('summary').textContent = (f.d.dataset.cerrado ? '✓ ' : '') + (f.titulo || 'Otro firmante') + (nombre ? ' - ' + nombre : '');
@@ -303,9 +316,8 @@
     $('acepto').checked = b.acepto;
     form.querySelectorAll('.antes, .durante, .final').forEach((c, i) => c.value = b.listas[i] || '');
     if (!idPermiso) ponerFirmas(b.campos.ejecuta);
-    let fijo = 0;
     b.firmas.forEach(g => {
-      const f = g.fijo ? firmantes[fijo++] : anadirFirmante(null, false, false);
+      const f = g.fijo ? firmantes.find(x => x.titulo === g.cargo) : anadirFirmante(null, false, false);
       if (!f) return;
       if (!g.fijo) f.d.querySelector('.cargo').value = g.cargo;
       f.nombre.value = g.nombre;
